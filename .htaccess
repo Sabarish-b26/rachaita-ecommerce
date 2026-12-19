@@ -1,0 +1,63 @@
+# ============================================================
+# Rachaita E-Commerce — Apache Configuration
+# ============================================================
+
+# ── Security: Block direct access to sensitive PHP includes ──
+<FilesMatch "^(config|db|functions|security|auth|cart-functions|schema|seo)\.php$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# ── Security: Block access to hidden files and directories ──
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule "(^|/)\.(?!well-known)" - [F]
+</IfModule>
+
+# ── Security: Block access to database directory ──
+<IfModule mod_rewrite.c>
+    RewriteRule ^database/ - [F,L]
+    RewriteRule ^logs/ - [F,L]
+</IfModule>
+
+# ── Performance: Enable GZIP Compression ──
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html
+    AddOutputFilterByType DEFLATE text/css
+    AddOutputFilterByType DEFLATE application/javascript
+    AddOutputFilterByType DEFLATE application/json
+    AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# ── Performance: Browser Caching ──
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType application/font-woff2 "access plus 1 month"
+</IfModule>
+
+# ── Security: Prevent directory listing ──
+Options -Indexes
+
+# ── Character Encoding ──
+AddDefaultCharset UTF-8
+
+# ── Security: Prevent clickjacking on resources ──
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# ── Error Pages ──
+ErrorDocument 404 /index.php
+ErrorDocument 403 /index.php

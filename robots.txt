@@ -1,0 +1,26 @@
+# Rachaita E-Commerce — Robots.txt
+# Applied skill: seo-audit, geo-fundamentals
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /includes/
+Disallow: /database/
+Disallow: /uploads/
+Disallow: /logs/
+
+Sitemap: https://yourdomain.com/sitemap.xml
+
+# Allow AI crawlers for GEO (Generative Engine Optimization)
+User-agent: GPTBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /

@@ -1,0 +1,36 @@
+# Local configuration containing real database credentials & phone numbers
+includes/config.php
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database dumps (keep only the sanitized schema)
+*.sql
+!database/schema.sql
+
+# Archives & backups
+*.zip
+*.tar.gz
+*.rar
+*.bak
+
+# Runtime logs & uploaded user/product media
+logs/*
+!logs/.gitkeep
+uploads/products/*
+!uploads/products/.htaccess
+
+# Local debug files
+test.php
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
