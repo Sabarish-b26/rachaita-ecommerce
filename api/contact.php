@@ -17,12 +17,12 @@ requireCsrf();
 // Rate limiting
 $clientIp = getClientIp();
 if (isRateLimited($clientIp)) {
-    jsonResponse(['error' => 'Too many submissions. Please try again in an hour.'], 429);
+    jsonResponse(['error' => 'Too many submissions. Please try again in an hour.', 'csrf_token' => generateCsrfToken()], 429);
 }
 
 $input = json_decode(file_get_contents('php://input'), true);
-if (!$input) {
-    jsonResponse(['error' => 'Invalid request data'], 400);
+if (!is_array($input)) {
+    jsonResponse(['error' => 'Invalid request data', 'csrf_token' => generateCsrfToken()], 400);
 }
 
 // Validate inputs
@@ -37,7 +37,8 @@ if (!$email) $errors['email'] = 'Please enter a valid email address.';
 $phone = validatePhone($input['phone'] ?? '');
 if (!$phone && !empty($input['phone'])) $errors['phone'] = 'Please enter a valid 10-digit phone number.';
 
-$message = trim($input['message'] ?? '');
+$rawMessage = $input['message'] ?? '';
+$message = is_string($rawMessage) ? trim($rawMessage) : '';
 if (mb_strlen($message) < 10 || mb_strlen($message) > 2000) {
     $errors['message'] = 'Message must be between 10 and 2000 characters.';
 }
