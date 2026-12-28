@@ -67,7 +67,7 @@ require_once __DIR__ . '/includes/header.php';
                     <?= icon('arrow-right', 18) ?>
                 </a>
                 <a href="<?= e(buildWhatsAppUrl('Hi! I want to explore your latest collection.')) ?>"
-                   target="_blank" rel="noopener" class="btn btn-whatsapp btn--lg">
+                   target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn--lg">
                     <?= icon('whatsapp', 20) ?>
                     Shop on WhatsApp
                 </a>
@@ -169,7 +169,7 @@ require_once __DIR__ . '/includes/header.php';
                             Select Options
                         </a>
                         <?php else: ?>
-                        <button class="product-card__quick-add"
+                        <button type="button" class="product-card__quick-add"
                                 onclick="addToCart(<?= (int) $product['id'] ?>, 1, '', '')"
                                 aria-label="Add <?= e($product['name']) ?> to cart">
                             Add to Cart
@@ -244,7 +244,7 @@ require_once __DIR__ . '/includes/header.php';
                             Select Options
                         </a>
                         <?php else: ?>
-                        <button class="product-card__quick-add"
+                        <button type="button" class="product-card__quick-add"
                                 onclick="addToCart(<?= (int) $product['id'] ?>, 1, '', '')"
                                 aria-label="Add <?= e($product['name']) ?> to cart">
                             Add to Cart
@@ -321,10 +321,10 @@ require_once __DIR__ . '/includes/header.php';
                 Browse our collection or chat with us on WhatsApp for personalized styling recommendations.
             </p>
             <div style="display:flex; gap: var(--sp-4); justify-content:center; flex-wrap:wrap;">
-                <a href="<?= e(siteUrl('shop.php')) ?>" class="btn" style="border: 2px solid rgba(255,255,255,0.5); color:#fff; background:transparent;" onmouseover="this.style.background='#fff';this.style.color='var(--clr-primary)';this.style.borderColor='#fff';" onmouseout="this.style.background='transparent';this.style.color='#fff';this.style.borderColor='rgba(255,255,255,0.5)';">
+                <a href="<?= e(siteUrl('shop.php')) ?>" class="btn cta-banner__btn">
                     Browse Shop
                 </a>
-                <a href="<?= e(buildWhatsAppUrl('Hi! I need help choosing an outfit.')) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp">
+                <a href="<?= e(buildWhatsAppUrl('Hi! I need help choosing an outfit.')) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">
                     <?= icon('whatsapp', 20) ?>
                     Get Styling Help
                 </a>
@@ -332,5 +332,19 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     </div>
 </section>
+
+<style>
+.cta-banner__btn {
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    color: #fff;
+    background: transparent;
+}
+.cta-banner__btn:hover,
+.cta-banner__btn:focus-visible {
+    background: #fff;
+    color: var(--clr-primary);
+    border-color: #fff;
+}
+</style>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
