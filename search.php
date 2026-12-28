@@ -8,13 +8,19 @@ require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/functions.php';
 
 $currentPage = 'search';
-$query = trim($_GET['q'] ?? '');
+$query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 
-$minPrice = filter_var($_GET['min_price'] ?? '', FILTER_VALIDATE_FLOAT);
-$maxPrice = filter_var($_GET['max_price'] ?? '', FILTER_VALIDATE_FLOAT);
-$sizes    = isset($_GET['sizes']) && is_array($_GET['sizes']) ? array_map('trim', $_GET['sizes']) : [];
-$colors   = isset($_GET['colors']) && is_array($_GET['colors']) ? array_map('trim', $_GET['colors']) : [];
-$fabrics  = isset($_GET['fabrics']) && is_array($_GET['fabrics']) ? array_map('trim', $_GET['fabrics']) : [];
+$minPriceRaw = is_string($_GET['min_price'] ?? null) ? trim($_GET['min_price']) : '';
+$maxPriceRaw = is_string($_GET['max_price'] ?? null) ? trim($_GET['max_price']) : '';
+$minPrice = filter_var($minPriceRaw, FILTER_VALIDATE_FLOAT);
+$maxPrice = filter_var($maxPriceRaw, FILTER_VALIDATE_FLOAT);
+$sizes    = isset($_GET['sizes']) && is_array($_GET['sizes']) ? array_values(array_filter(array_map(fn($v) => is_string($v) ? trim($v) : '', $_GET['sizes']), fn($v) => $v !== '')) : [];
+$colors   = isset($_GET['colors']) && is_array($_GET['colors']) ? array_values(array_filter(array_map(fn($v) => is_string($v) ? trim($v) : '', $_GET['colors']), fn($v) => $v !== '')) : [];
+$fabrics  = isset($_GET['fabrics']) && is_array($_GET['fabrics']) ? array_values(array_filter(array_map(fn($v) => is_string($v) ? trim($v) : '', $_GET['fabrics']), fn($v) => $v !== '')) : [];
+
+$escapeLike = static function (string $value): string {
+    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+};
 
 $products = [];
 if (mb_strlen($query) >= 2 || $minPrice || $maxPrice || !empty($sizes) || !empty($colors) || !empty($fabrics)) {
@@ -22,7 +28,7 @@ if (mb_strlen($query) >= 2 || $minPrice || $maxPrice || !empty($sizes) || !empty
     $params = [];
 
     if (mb_strlen($query) >= 2) {
-        $searchTerm = '%' . $query . '%';
+        $searchTerm = '%' . $escapeLike($query) . '%';
         $where[] = '(p.name LIKE ? OR p.short_description LIKE ? OR p.fabric LIKE ? OR p.occasion LIKE ?)';
         array_push($params, $searchTerm, $searchTerm, $searchTerm, $searchTerm);
     }
@@ -39,7 +45,7 @@ if (mb_strlen($query) >= 2 || $minPrice || $maxPrice || !empty($sizes) || !empty
         $sizeClauses = [];
         foreach ($sizes as $s) {
             $sizeClauses[] = 'p.sizes LIKE ?';
-            $params[] = '%"' . $s . '"%';
+            $params[] = '%"' . $escapeLike($s) . '"%';
         }
         $where[] = '(' . implode(' OR ', $sizeClauses) . ')';
     }
@@ -47,7 +53,7 @@ if (mb_strlen($query) >= 2 || $minPrice || $maxPrice || !empty($sizes) || !empty
         $colorClauses = [];
         foreach ($colors as $c) {
             $colorClauses[] = 'p.colors LIKE ?';
-            $params[] = '%"' . $c . '"%';
+            $params[] = '%"' . $escapeLike($c) . '"%';
         }
         $where[] = '(' . implode(' OR ', $colorClauses) . ')';
     }
@@ -88,7 +94,7 @@ require_once __DIR__ . '/includes/header.php';
 
         <!-- Search Results Grid -->
         <div class="shop-layout">
-            <button class="btn btn-ghost shop-sidebar-toggle" onclick="document.getElementById('shop-sidebar').classList.toggle('active')">
+            <button type="button" class="btn btn-ghost shop-sidebar-toggle" aria-expanded="false" aria-controls="shop-sidebar" onclick="const sb=document.getElementById('shop-sidebar');const open=sb.classList.toggle('active');this.setAttribute('aria-expanded',open?'true':'false');">
                 <?= icon('filter', 18) ?> Toggle Filters
             </button>
 
@@ -101,9 +107,9 @@ require_once __DIR__ . '/includes/header.php';
                     <div class="filter-group">
                         <h4 class="filter-group__title">Price Range</h4>
                         <div class="filter-price-inputs">
-                            <input type="number" name="min_price" placeholder="Min ₹" value="<?= e($_GET['min_price'] ?? '') ?>">
+                            <input type="number" name="min_price" min="0" placeholder="Min ₹" aria-label="Minimum price" value="<?= e($minPriceRaw) ?>">
                             <span>-</span>
-                            <input type="number" name="max_price" placeholder="Max ₹" value="<?= e($_GET['max_price'] ?? '') ?>">
+                            <input type="number" name="max_price" min="0" placeholder="Max ₹" aria-label="Maximum price" value="<?= e($maxPriceRaw) ?>">
                         </div>
                     </div>
 
@@ -161,7 +167,7 @@ require_once __DIR__ . '/includes/header.php';
                                     Select Options
                                 </a>
                                 <?php else: ?>
-                                <button class="product-card__quick-add" onclick="addToCart(<?= (int) $product['id'] ?>, 1, '', '')">Add to Cart</button>
+                                <button type="button" class="product-card__quick-add" onclick="addToCart(<?= (int) $product['id'] ?>, 1, '', '')" aria-label="Add <?= e($product['name']) ?> to cart">Add to Cart</button>
                                 <?php endif; ?>
                             </div>
                         </div>
