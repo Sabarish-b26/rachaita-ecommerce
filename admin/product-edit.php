@@ -17,32 +17,40 @@ $categories = dbFetchAll('SELECT * FROM categories WHERE is_active = 1 ORDER BY 
 $existingImages = dbFetchAll('SELECT * FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC', [$productId]);
 
 $error = '';
+$formSizes = null;
+$formColors = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf();
 
-    $name = trim($_POST['name'] ?? '');
+    $name = is_string($_POST['name'] ?? null) ? trim($_POST['name']) : '';
     $categoryId = (int) ($_POST['category_id'] ?? 0);
     $price = (float) ($_POST['price'] ?? 0);
-    $salePrice = !empty($_POST['sale_price']) ? (float) $_POST['sale_price'] : null;
-    $shortDesc = trim($_POST['short_description'] ?? '');
-    $description = trim($_POST['description'] ?? '');
-    $fabric = trim($_POST['fabric'] ?? '');
-    $occasion = trim($_POST['occasion'] ?? '');
-    $sizes = trim($_POST['sizes'] ?? '');
-    $colors = trim($_POST['colors'] ?? '');
-    $stockQty = (int) ($_POST['stock_quantity'] ?? 0);
+    $salePrice = (isset($_POST['sale_price']) && $_POST['sale_price'] !== '') ? (float) $_POST['sale_price'] : null;
+    $shortDesc = is_string($_POST['short_description'] ?? null) ? trim($_POST['short_description']) : '';
+    $description = is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '';
+    $fabric = is_string($_POST['fabric'] ?? null) ? trim($_POST['fabric']) : '';
+    $occasion = is_string($_POST['occasion'] ?? null) ? trim($_POST['occasion']) : '';
+    $sizes = is_string($_POST['sizes'] ?? null) ? trim($_POST['sizes']) : '';
+    $colors = is_string($_POST['colors'] ?? null) ? trim($_POST['colors']) : '';
+    $stockQty = max(0, (int) ($_POST['stock_quantity'] ?? 0));
     $isActive = isset($_POST['is_active']) ? 1 : 0;
     $isFeatured = isset($_POST['is_featured']) ? 1 : 0;
     $isNew = isset($_POST['is_new']) ? 1 : 0;
+    $formSizes = $sizes;
+    $formColors = $colors;
 
     if (empty($name)) $error = 'Product name is required.';
+    elseif (mb_strlen($name) > 200) $error = 'Product name must be under 200 characters.';
     elseif ($price <= 0) $error = 'Price must be greater than 0.';
+    elseif ($salePrice !== null && $salePrice < 0) $error = 'Sale price cannot be negative.';
     elseif ($salePrice !== null && $salePrice >= $price) $error = 'Sale price must be less than original price.';
 
     if (empty($error)) {
-        $sizesJson = !empty($sizes) ? json_encode(array_map('trim', explode(',', $sizes))) : null;
-        $colorsJson = !empty($colors) ? json_encode(array_map('trim', explode(',', $colors))) : null;
+        $sizeList = array_values(array_filter(array_map('trim', explode(',', $sizes)), fn($v) => $v !== ''));
+        $colorList = array_values(array_filter(array_map('trim', explode(',', $colors)), fn($v) => $v !== ''));
+        $sizesJson = !empty($sizeList) ? json_encode($sizeList) : null;
+        $colorsJson = !empty($colorList) ? json_encode($colorList) : null;
 
         dbExecute(
             'UPDATE products SET name=?, category_id=?, price=?, sale_price=?, short_description=?, description=?, fabric=?, occasion=?, sizes=?, colors=?, stock_quantity=?, is_active=?, is_featured=?, is_new=?, updated_at=NOW() WHERE id=?',
@@ -65,6 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($_FILES['images']['name'][0])) {
             require_once __DIR__ . '/../includes/security.php';
             $uploadDir = __DIR__ . '/../uploads/products/';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
             $sortOrder = count($existingImages);
 
             foreach ($_FILES['images']['tmp_name'] as $i => $tmpName) {
@@ -82,33 +93,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$validation['valid']) continue;
 
                 $ext = strtolower(pathinfo($fileInfo['name'], PATHINFO_EXTENSION));
-                $filename = $product['slug'] . '-' . ($sortOrder + $i + 1) . '-' . time() . '.' . $ext;
+                $filename = $product['slug'] . '-' . ($sortOrder + $i + 1) . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
                 $destPath = $uploadDir . $filename;
 
-                if (move_uploaded_file($tmpName, $destPath)) {
-                    // Re-encode through GD to strip any malicious payloads
-                    if (safeImageUpload($destPath, $destPath)) {
-                        dbInsert(
-                            'INSERT INTO product_images (product_id, image_path, is_primary, sort_order) VALUES (?, ?, 0, ?)',
-                            [$productId, $filename, $sortOrder + $i]
-                        );
-                    } else {
-                        // GD re-encoding failed — remove the unsafe file
-                        @unlink($destPath);
-                    }
+                // Re-encode directly from the temp file through GD (never store the raw upload)
+                if (safeImageUpload($tmpName, $destPath, MAX_IMAGE_WIDTH)) {
+                    dbInsert(
+                        'INSERT INTO product_images (product_id, image_path, is_primary, sort_order) VALUES (?, ?, 0, ?)',
+                        [$productId, $filename, $sortOrder + $i]
+                    );
                 }
             }
         }
 
         redirect(siteUrl('admin/product-edit.php?id=' . $productId . '&success=1'));
     }
+
+    // Keep submitted values visible when validation fails
+    if ($error) {
+        $product['name'] = $name;
+        $product['short_description'] = $shortDesc;
+        $product['description'] = $description;
+        $product['price'] = $price;
+        $product['sale_price'] = $salePrice;
+        $product['stock_quantity'] = $stockQty;
+        $product['fabric'] = $fabric;
+        $product['occasion'] = $occasion;
+        $product['category_id'] = $categoryId;
+        $product['is_active'] = $isActive;
+        $product['is_featured'] = $isFeatured;
+        $product['is_new'] = $isNew;
+    }
 }
 
 $csrfToken = generateCsrfToken();
 
-// Parse existing sizes/colors for display
-$existingSizes = $product['sizes'] ? implode(', ', json_decode($product['sizes'], true) ?? []) : '';
-$existingColors = $product['colors'] ? implode(', ', json_decode($product['colors'], true) ?? []) : '';
+// Parse existing or submitted sizes/colors for display
+$existingSizes = $formSizes !== null
+    ? $formSizes
+    : implode(', ', decodeProductOptions($product['sizes']));
+$existingColors = $formColors !== null
+    ? $formColors
+    : implode(', ', decodeProductOptions($product['colors']));
 
 require_once __DIR__ . '/includes/admin-header.php';
 ?>
