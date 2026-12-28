@@ -25,8 +25,8 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf();
 
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     $result = adminLogin($username, $password);
 
@@ -98,7 +98,7 @@ $csrfToken = generateCsrfToken();
             <p class="login-subtitle">Admin Panel</p>
 
             <?php if ($error): ?>
-            <div class="login-error"><?= e($error) ?></div>
+            <div class="login-error" role="alert"><?= e($error) ?></div>
             <?php endif; ?>
 
             <form method="POST" action="">
