@@ -24,7 +24,10 @@ function cartKey(int $productId, string $size = '', string $color = ''): string
 function addToCart(int $productId, int $quantity = 1, string $size = '', string $color = ''): array
 {
     // Validate product exists and is active
-    $product = dbFetchOne('SELECT id, name, stock_quantity FROM products WHERE id = ? AND is_active = 1', [$productId]);
+    $product = dbFetchOne(
+        'SELECT id, name, stock_quantity, sizes, colors FROM products WHERE id = ? AND is_active = 1',
+        [$productId]
+    );
     if (!$product) {
         return ['success' => false, 'error' => 'Product not found.'];
     }
@@ -32,6 +35,28 @@ function addToCart(int $productId, int $quantity = 1, string $size = '', string 
     // Block if out of stock
     if ((int) $product['stock_quantity'] <= 0) {
         return ['success' => false, 'error' => 'This product is currently out of stock.'];
+    }
+
+    // Validate variant selections against the product's configured options
+    $size = trim($size);
+    $color = trim($color);
+    $allowedSizes = decodeProductOptions($product['sizes']);
+    $allowedColors = decodeProductOptions($product['colors']);
+
+    if (!empty($allowedSizes)) {
+        if ($size !== '' && !in_array($size, $allowedSizes, true)) {
+            return ['success' => false, 'error' => 'Please select a valid size.'];
+        }
+    } else {
+        $size = '';
+    }
+
+    if (!empty($allowedColors)) {
+        if ($color !== '' && !in_array($color, $allowedColors, true)) {
+            return ['success' => false, 'error' => 'Please select a valid color.'];
+        }
+    } else {
+        $color = '';
     }
 
     // Cap quantity at min(10, available stock)
@@ -78,7 +103,21 @@ function updateCartItem(string $key, int $quantity): array
         return removeCartItem($key);
     }
 
-    $_SESSION['cart'][$key]['quantity'] = min(10, max(1, $quantity));
+    // Respect current stock / availability
+    $productId = (int) ($_SESSION['cart'][$key]['product_id'] ?? 0);
+    $product = dbFetchOne('SELECT stock_quantity, is_active FROM products WHERE id = ?', [$productId]);
+    if (!$product || !(int) $product['is_active'] || (int) $product['stock_quantity'] <= 0) {
+        unset($_SESSION['cart'][$key]);
+        return [
+            'success'     => false,
+            'error'       => 'This product is no longer available.',
+            'removed'     => true,
+            'total_items' => getCartTotalItems(),
+        ];
+    }
+
+    $maxQty = min(10, (int) $product['stock_quantity']);
+    $_SESSION['cart'][$key]['quantity'] = min($maxQty, max(1, $quantity));
 
     return ['success' => true, 'total_items' => getCartTotalItems()];
 }
@@ -106,14 +145,30 @@ function getCartData(): array
     $total = 0;
     $totalItems = 0;
 
-    foreach ($_SESSION['cart'] as $key => $cartItem) {
-        $product = dbFetchOne(
+    // Fetch all cart products in a single query (avoids N+1)
+    $productIds = [];
+    foreach ($_SESSION['cart'] as $cartItem) {
+        $productIds[] = (int) $cartItem['product_id'];
+    }
+    $productIds = array_values(array_unique($productIds));
+
+    $productMap = [];
+    if (!empty($productIds)) {
+        $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+        $rows = dbFetchAll(
             "SELECT p.*, 
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image
              FROM products p 
-             WHERE p.id = ? AND p.is_active = 1",
-            [$cartItem['product_id']]
+             WHERE p.id IN ($placeholders) AND p.is_active = 1",
+            $productIds
         );
+        foreach ($rows as $row) {
+            $productMap[(int) $row['id']] = $row;
+        }
+    }
+
+    foreach ($_SESSION['cart'] as $key => $cartItem) {
+        $product = $productMap[(int) $cartItem['product_id']] ?? null;
 
         if (!$product) {
             // Product no longer available — remove from cart
