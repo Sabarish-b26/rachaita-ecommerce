@@ -91,4 +91,4 @@ Before deploying publicly:
 
 - **Proxy IP headers:** Leave `TRUST_PROXY_HEADERS` set to `false` in `includes/config.php` unless the app sits strictly behind a reverse proxy/CDN that overwrites `CF-Connecting-IP` and `X-Forwarded-For`.
 - **Content Security Policy:** The current CSP allows `'unsafe-inline'` for `script-src` and `style-src`. Consider moving inline scripts/styles to external files or nonces to tighten XSS defense.
-- **Delete path hygiene:** Keep `product_images.image_path` strictly validated as safe basenames without directory traversal segments before filesystem deletion in `admin/api/product-delete.php` (category image deletion already uses `basename()`).
+- **Delete path hygiene:** Both `admin/api/product-delete.php` and `admin/categories.php` apply `basename()` and `is_file()` checks before deleting uploaded image files.
