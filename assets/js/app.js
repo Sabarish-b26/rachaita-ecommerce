@@ -36,21 +36,28 @@
         if (options.headers) {
             config.headers = { ...defaults.headers, ...options.headers };
         }
+        // Drop headers explicitly set to undefined (e.g. GET requests without Content-Type)
+        Object.keys(config.headers).forEach((k) => {
+            if (config.headers[k] === undefined) delete config.headers[k];
+        });
 
         try {
             const response = await fetch(url, config);
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error || 'Something went wrong');
-            }
-            // Update CSRF token if returned
+            let data = {};
+            try { data = await response.json(); } catch (e) { data = {}; }
+
+            // Update CSRF token if returned (including on error responses)
             if (data.csrf_token) {
                 const meta = document.querySelector('meta[name="csrf-token"]');
                 if (meta) meta.content = data.csrf_token;
             }
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Something went wrong');
+            }
             return data;
         } catch (err) {
-            showToast(err.message, 'error');
+            showToast(err.message || 'Something went wrong', 'error');
             throw err;
         }
     }
@@ -85,11 +92,16 @@
 
         if (!toggle || !menu) return;
 
+        let lastFocused = null;
+
         function openMenu() {
+            lastFocused = document.activeElement;
             menu.classList.add('open');
             menu.setAttribute('aria-hidden', 'false');
             toggle.setAttribute('aria-expanded', 'true');
             document.body.style.overflow = 'hidden';
+            const firstLink = menu.querySelector('a, button');
+            if (firstLink) setTimeout(() => firstLink.focus(), 50);
         }
 
         function closeMenu() {
@@ -97,10 +109,21 @@
             menu.setAttribute('aria-hidden', 'true');
             toggle.setAttribute('aria-expanded', 'false');
             document.body.style.overflow = '';
+            if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
         }
 
         toggle.addEventListener('click', openMenu);
         if (close) close.addEventListener('click', closeMenu);
+
+        // Close when clicking a navigation link
+        menu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menu.classList.remove('open');
+                menu.setAttribute('aria-hidden', 'true');
+                toggle.setAttribute('aria-expanded', 'false');
+                document.body.style.overflow = '';
+            });
+        });
 
         // Close on escape
         document.addEventListener('keydown', (e) => {
@@ -118,12 +141,17 @@
         const overlay = $('#search-overlay');
         const input = $('#search-input');
         const results = $('#search-results');
+        const closeBtn = $('#search-close');
 
         if (!toggle || !overlay) return;
 
+        let lastFocused = null;
+
         function openSearch() {
+            lastFocused = document.activeElement;
             overlay.classList.add('active');
             overlay.setAttribute('aria-hidden', 'false');
+            toggle.setAttribute('aria-expanded', 'true');
             document.body.style.overflow = 'hidden';
             setTimeout(() => input?.focus(), 100);
         }
@@ -131,12 +159,15 @@
         function closeSearch() {
             overlay.classList.remove('active');
             overlay.setAttribute('aria-hidden', 'true');
+            toggle.setAttribute('aria-expanded', 'false');
             document.body.style.overflow = '';
             if (input) input.value = '';
             if (results) results.innerHTML = '';
+            if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
         }
 
         toggle.addEventListener('click', openSearch);
+        if (closeBtn) closeBtn.addEventListener('click', closeSearch);
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) closeSearch();
         });
@@ -203,17 +234,26 @@
 
         if (!toggle || !sidebar) return;
 
+        let lastFocused = null;
+
         window.openCart = function() {
+            lastFocused = document.activeElement;
             overlay?.classList.add('open');
             sidebar.classList.add('open');
+            sidebar.setAttribute('aria-hidden', 'false');
+            toggle.setAttribute('aria-expanded', 'true');
             document.body.style.overflow = 'hidden';
             refreshCartSidebar();
+            if (close) setTimeout(() => close.focus(), 50);
         };
 
         window.closeCart = function() {
             overlay?.classList.remove('open');
             sidebar.classList.remove('open');
+            sidebar.setAttribute('aria-hidden', 'true');
+            toggle.setAttribute('aria-expanded', 'false');
             document.body.style.overflow = '';
+            if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
         };
 
         toggle.addEventListener('click', openCart);
@@ -265,12 +305,12 @@
                             <div class="cart-item__meta">${item.size ? 'Size: ' + escapeHtml(item.size) : ''}${item.size && item.color ? ' | ' : ''}${item.color ? 'Color: ' + escapeHtml(item.color) : ''}</div>
                             <div class="cart-item__price">${item.price_formatted}</div>
                             <div class="qty-control mt-2">
-                                <button class="qty-control__btn" onclick="updateCartQty('${escapeHtml(item.key)}', ${item.quantity - 1})">−</button>
+                                <button type="button" class="qty-control__btn" onclick="updateCartQty('${escapeHtml(item.key)}', ${item.quantity - 1})" aria-label="Decrease quantity">−</button>
                                 <span class="qty-control__value">${item.quantity}</span>
-                                <button class="qty-control__btn" onclick="updateCartQty('${escapeHtml(item.key)}', ${item.quantity + 1})">+</button>
+                                <button type="button" class="qty-control__btn" onclick="updateCartQty('${escapeHtml(item.key)}', ${item.quantity + 1})" aria-label="Increase quantity">+</button>
                             </div>
                         </div>
-                        <button class="cart-item__remove" onclick="removeFromCart('${escapeHtml(item.key)}')" aria-label="Remove ${escapeHtml(item.name)}">
+                        <button type="button" class="cart-item__remove" onclick="removeFromCart('${escapeHtml(item.key)}')" aria-label="Remove ${escapeHtml(item.name)}">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 5.97998C17.67 5.64998 14.32 5.47998 10.98 5.47998C9 5.47998 7.02 5.57998 5.04 5.77998L3 5.97998"/><path d="M8.5 4.97L8.72 3.66C8.88 2.71 9 2 10.69 2H13.31C15 2 15.13 2.75 15.28 3.67L15.5 4.97"/><path d="M18.85 9.14001L18.2 19.21C18.09 20.78 18 22 15.21 22H8.79C6 22 5.91 20.78 5.8 19.21L5.15 9.14001"/></svg>
                         </button>
                     </div>
@@ -307,15 +347,16 @@
 
     window.updateCartQty = async function (key, quantity) {
         if (quantity < 1) {
-            removeFromCart(key);
-            return;
+            return removeFromCart(key);
         }
         try {
             await apiRequest(`${SITE_URL}/api/cart-update.php`, {
                 body: JSON.stringify({ key, quantity }),
             });
-            refreshCartSidebar();
-        } catch (err) {}
+        } catch (err) {
+            // Error toast already shown (e.g. item no longer available)
+        }
+        refreshCartSidebar();
     };
 
     window.removeFromCart = async function (key) {
@@ -409,6 +450,7 @@
             popup.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
             sessionStorage.setItem('exit_popup_shown', 'true');
+            if (closeBtn) setTimeout(() => closeBtn.focus(), 50);
         }
 
         function closePopup() {
@@ -416,6 +458,12 @@
             popup.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = '';
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && popup.classList.contains('active')) {
+                closePopup();
+            }
+        });
 
         // Show on mouse leaving viewport (desktop exit intent)
         document.addEventListener('mouseout', (e) => {
