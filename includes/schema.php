@@ -75,7 +75,7 @@ function schemaProduct(array $product): string
     }, $images);
 
     if (empty($imageUrls)) {
-        $imageUrls = [siteUrl('assets/images/og/default-og.jpg')];
+        $imageUrls = [siteUrl('assets/images/og/default-og.png')];
     }
 
     $price = $product['sale_price'] ?: $product['price'];
