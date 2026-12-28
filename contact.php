@@ -34,7 +34,7 @@ require_once __DIR__ . '/includes/header.php';
                     <div style="color:var(--clr-accent);flex-shrink:0;margin-top:2px;"><?= icon('whatsapp', 24) ?></div>
                     <div>
                         <h3 style="font-weight:var(--fw-semibold);margin-bottom:var(--sp-1);">WhatsApp</h3>
-                        <a href="<?= e(buildWhatsAppUrl('Hi! I have a question.')) ?>" target="_blank" rel="noopener" style="color:var(--clr-whatsapp);">
+                        <a href="<?= e(buildWhatsAppUrl('Hi! I have a question.')) ?>" target="_blank" rel="noopener noreferrer" style="color:var(--clr-whatsapp);">
                             Chat with us →
                         </a>
                     </div>
@@ -65,7 +65,7 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="mt-6">
-                    <a href="<?= e(buildWhatsAppUrl('Hi! I need help with an order.')) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp btn--full">
+                    <a href="<?= e(buildWhatsAppUrl('Hi! I need help with an order.')) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn--full">
                         <?= icon('whatsapp', 20) ?>
                         Quick Chat on WhatsApp
                     </a>
@@ -81,28 +81,28 @@ require_once __DIR__ . '/includes/header.php';
                         <label class="form-label" for="contact-name">Name *</label>
                         <input type="text" id="contact-name" name="name" class="form-input"
                                placeholder="Your full name" required minlength="2" maxlength="100" autocomplete="name">
-                        <span class="form-error" id="error-name"></span>
+                        <span class="form-error" id="error-name" role="alert"></span>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label" for="contact-email">Email *</label>
                         <input type="email" id="contact-email" name="email" class="form-input"
                                placeholder="your@email.com" required autocomplete="email">
-                        <span class="form-error" id="error-email"></span>
+                        <span class="form-error" id="error-email" role="alert"></span>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label" for="contact-phone">Phone</label>
                         <input type="tel" id="contact-phone" name="phone" class="form-input"
                                placeholder="10-digit number" maxlength="15" autocomplete="tel">
-                        <span class="form-error" id="error-phone"></span>
+                        <span class="form-error" id="error-phone" role="alert"></span>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label" for="contact-message">Message *</label>
                         <textarea id="contact-message" name="message" class="form-textarea"
                                   placeholder="How can we help you?" required minlength="10" maxlength="2000" rows="5"></textarea>
-                        <span class="form-error" id="error-message"></span>
+                        <span class="form-error" id="error-message" role="alert"></span>
                         <span class="form-hint"><span id="char-count">0</span>/2000</span>
                     </div>
 
@@ -110,7 +110,7 @@ require_once __DIR__ . '/includes/header.php';
                         Send Message
                     </button>
 
-                    <div id="contact-success" style="display:none; margin-top:var(--sp-4); padding:var(--sp-4); background:rgba(45,106,79,0.1); border-radius:var(--radius-md); text-align:center; color:var(--clr-success);">
+                    <div id="contact-success" role="status" style="display:none; margin-top:var(--sp-4); padding:var(--sp-4); background:rgba(45,106,79,0.1); border-radius:var(--radius-md); text-align:center; color:var(--clr-success);">
                         <p style="font-weight:var(--fw-semibold);">✓ Message sent successfully!</p>
                         <p class="body-sm mt-1">We'll get back to you within 24 hours.</p>
                     </div>
