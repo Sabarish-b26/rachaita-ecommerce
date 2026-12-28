@@ -13,37 +13,61 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf();
 
-    $settings = [
-        'contact_phone'  => trim($_POST['contact_phone'] ?? ''),
-        'contact_email'  => trim($_POST['contact_email'] ?? ''),
-        'whatsapp_number'=> trim($_POST['whatsapp_number'] ?? ''),
-        'instagram_url'  => trim($_POST['instagram_url'] ?? ''),
-        'address'        => trim($_POST['address'] ?? ''),
-        'site_tagline'   => trim($_POST['site_tagline'] ?? ''),
-    ];
+    $contactPhone   = is_string($_POST['contact_phone'] ?? null) ? trim($_POST['contact_phone']) : '';
+    $contactEmail   = is_string($_POST['contact_email'] ?? null) ? trim($_POST['contact_email']) : '';
+    $whatsappNumber = is_string($_POST['whatsapp_number'] ?? null) ? preg_replace('/\D+/', '', $_POST['whatsapp_number']) : '';
+    $instagramUrl   = is_string($_POST['instagram_url'] ?? null) ? trim($_POST['instagram_url']) : '';
+    $address        = is_string($_POST['address'] ?? null) ? trim($_POST['address']) : '';
+    $siteTagline    = is_string($_POST['site_tagline'] ?? null) ? trim($_POST['site_tagline']) : '';
+    $newPassword    = is_string($_POST['new_password'] ?? null) ? trim($_POST['new_password']) : '';
 
-    foreach ($settings as $key => $value) {
-        $existing = dbFetchOne('SELECT id FROM site_settings WHERE setting_key = ?', [$key]);
-        if ($existing) {
-            dbExecute('UPDATE site_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?', [$value, $key]);
-        } else {
-            dbInsert('INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)', [$key, $value]);
+    $errors = [];
+
+    if ($contactEmail !== '' && validateEmail($contactEmail) === false) {
+        $errors[] = 'Please enter a valid contact email address.';
+    }
+
+    if ($whatsappNumber !== '' && !preg_match('/^\d{7,15}$/', $whatsappNumber)) {
+        $errors[] = 'WhatsApp number must contain 7 to 15 digits (country code + number).';
+    }
+
+    if ($instagramUrl !== '') {
+        $scheme = strtolower((string) parse_url($instagramUrl, PHP_URL_SCHEME));
+        if (!filter_var($instagramUrl, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+            $errors[] = 'Instagram URL must be a valid http:// or https:// URL.';
         }
     }
 
-    // Handle password change
-    $newPassword = trim($_POST['new_password'] ?? '');
-    if (!empty($newPassword)) {
-        $passwordValidation = validateAdminPassword($newPassword);
-        if (!$passwordValidation['valid']) {
-            $error = implode(' ', $passwordValidation['errors']);
+    if (empty($errors)) {
+        $settings = [
+            'contact_phone'   => $contactPhone,
+            'contact_email'   => $contactEmail,
+            'whatsapp_number' => $whatsappNumber,
+            'instagram_url'   => $instagramUrl,
+            'address'         => $address,
+            'site_tagline'    => $siteTagline,
+        ];
+
+        foreach ($settings as $key => $value) {
+            setSetting($key, $value);
+        }
+
+        // Handle password change
+        if ($newPassword !== '') {
+            $passwordValidation = validateAdminPassword($newPassword);
+            if (!$passwordValidation['valid']) {
+                $error = implode(' ', $passwordValidation['errors']);
+            } else {
+                $hashedPassword = hashPassword($newPassword);
+                dbExecute('UPDATE admin_users SET password_hash = ? WHERE id = ?', [$hashedPassword, $_SESSION['admin']['id']]);
+                regenerateSession();
+                $success = 'Settings and password updated!';
+            }
         } else {
-            $hashedPassword = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]);
-            dbExecute('UPDATE admin_users SET password_hash = ? WHERE id = ?', [$hashedPassword, $_SESSION['admin']['id']]);
-            $success = 'Settings and password updated!';
+            $success = 'Settings saved!';
         }
     } else {
-        $success = 'Settings saved!';
+        $error = implode(' ', $errors);
     }
 }
 
@@ -53,10 +77,10 @@ require_once __DIR__ . '/includes/admin-header.php';
 ?>
 
 <?php if (!empty($success)): ?>
-<div style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($success) ?></div>
+<div role="status" style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($success) ?></div>
 <?php endif; ?>
 <?php if (!empty($error)): ?>
-<div style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
+<div role="alert" style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
 <?php endif; ?>
 
 <form method="POST" action="">
@@ -75,7 +99,7 @@ require_once __DIR__ . '/includes/admin-header.php';
             <div class="form-group">
                 <label class="form-label" for="whatsapp_number">WhatsApp Number (with country code)</label>
                 <input type="text" id="whatsapp_number" name="whatsapp_number" class="form-input"
-                       value="<?= e(getSetting('whatsapp_number', '')) ?>" placeholder="919876543210">
+                       value="<?= e(getSetting('whatsapp_number', '')) ?>" placeholder="91XXXXXXXXXX">
                 <span class="form-hint">Format: country code + number, no spaces or +</span>
             </div>
 
