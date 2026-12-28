@@ -81,6 +81,8 @@ function icon(string $name, int $size = 24, string $class = ''): string
         'user' => '<path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.59 22C20.59 18.13 16.74 15 12 15C7.26 15 3.41 18.13 3.41 22" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
 
         'tag' => '<path d="M4.17 15.3L8.7 19.83C10.56 21.69 13.58 21.69 15.45 19.83L19.84 15.44C21.7 13.58 21.7 10.56 19.84 8.69L15.3 4.17C14.35 3.22 13.04 2.71 11.7 2.78L6.7 3.02C4.7 3.11 3.11 4.7 3.01 6.69L2.77 11.69C2.71 13.04 3.22 14.35 4.17 15.3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 12C10.8807 12 12 10.8807 12 9.5C12 8.11929 10.8807 7 9.5 7C8.11929 7 7 8.11929 7 9.5C7 10.8807 8.11929 12 9.5 12Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+
+        'save' => '<path d="M16.5 3H7.5C5.29 3 3.5 4.79 3.5 7V17C3.5 19.21 5.29 21 7.5 21H16.5C18.71 21 20.5 19.21 20.5 17V7C20.5 4.79 18.71 3 16.5 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 3V8H15.5V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 21V15H16V21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
     ];
 
     if (!isset($icons[$name])) {
@@ -89,7 +91,7 @@ function icon(string $name, int $size = 24, string $class = ''): string
 
     $classAttr = $class ? ' class="' . htmlspecialchars($class) . '"' : '';
 
-    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"' . $classAttr . '>'
+    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"' . $classAttr . '>'
          . $icons[$name]
          . '</svg>';
 }
