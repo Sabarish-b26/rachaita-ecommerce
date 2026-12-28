@@ -17,14 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 requireCsrf();
 
 $input = json_decode(file_get_contents('php://input'), true);
-if (!$input) {
+if (!is_array($input)) {
     jsonResponse(['error' => 'Invalid request data', 'csrf_token' => generateCsrfToken()], 400);
 }
 
 $productId = filter_var($input['product_id'] ?? 0, FILTER_VALIDATE_INT);
 $quantity = filter_var($input['quantity'] ?? 1, FILTER_VALIDATE_INT) ?: 1;
-$size = trim($input['size'] ?? '');
-$color = trim($input['color'] ?? '');
+$size = is_string($input['size'] ?? null) ? trim($input['size']) : '';
+$color = is_string($input['color'] ?? null) ? trim($input['color']) : '';
 
 if (!$productId) {
     jsonResponse(['error' => 'Invalid product', 'csrf_token' => generateCsrfToken()], 400);
