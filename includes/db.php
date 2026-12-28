@@ -106,7 +106,18 @@ function dbInsert(string $sql, array $params = []): string
 }
 
 /**
- * Get a single site setting value.
+ * In-request settings cache shared by getSetting() and setSetting().
+ *
+ * @return array Reference to cached settings
+ */
+function &settingsCache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/**
+ * Get a single site setting value (cached per request).
  *
  * @param string $key     Setting key
  * @param mixed  $default Default value if not found
@@ -114,11 +125,23 @@ function dbInsert(string $sql, array $params = []): string
  */
 function getSetting(string $key, $default = null)
 {
-    $row = dbFetchOne(
-        'SELECT setting_value FROM site_settings WHERE setting_key = ?',
-        [$key]
-    );
-    return $row ? $row['setting_value'] : $default;
+    static $loaded = false;
+    $cache = &settingsCache();
+
+    if (!$loaded) {
+        try {
+            $rows = dbFetchAll('SELECT setting_key, setting_value FROM site_settings');
+            foreach ($rows as $row) {
+                $cache[$row['setting_key']] = $row['setting_value'];
+            }
+        } catch (Throwable $e) {
+            // Settings table unavailable — fall back to defaults
+            error_log('Settings load failed: ' . $e->getMessage());
+        }
+        $loaded = true;
+    }
+
+    return array_key_exists($key, $cache) ? $cache[$key] : $default;
 }
 
 /**
@@ -130,10 +153,13 @@ function getSetting(string $key, $default = null)
  */
 function setSetting(string $key, string $value): int
 {
-    return dbExecute(
+    $affected = dbExecute(
         'INSERT INTO site_settings (setting_key, setting_value) 
          VALUES (?, ?) 
-         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)',
-        [$key, $value]
+         ON DUPLICATE KEY UPDATE setting_value = ?',
+        [$key, $value, $value]
     );
+    $cache = &settingsCache();
+    $cache[$key] = $value;
+    return $affected;
 }
