@@ -349,24 +349,30 @@
         if (quantity < 1) {
             return removeFromCart(key);
         }
+        let ok = false;
         try {
             await apiRequest(`${SITE_URL}/api/cart-update.php`, {
                 body: JSON.stringify({ key, quantity }),
             });
+            ok = true;
         } catch (err) {
             // Error toast already shown (e.g. item no longer available)
         }
         refreshCartSidebar();
+        return ok;
     };
 
     window.removeFromCart = async function (key) {
         try {
-            const data = await apiRequest(`${SITE_URL}/api/cart-remove.php`, {
+            await apiRequest(`${SITE_URL}/api/cart-remove.php`, {
                 body: JSON.stringify({ key }),
             });
             showToast('Item removed from cart', 'info');
             refreshCartSidebar();
-        } catch (err) {}
+            return true;
+        } catch (err) {
+            return false;
+        }
     };
 
     function updateCartBadge(count) {
