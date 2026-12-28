@@ -24,6 +24,8 @@ logs/*
 !logs/.gitkeep
 uploads/products/*
 !uploads/products/.htaccess
+uploads/categories/*
+!uploads/categories/.htaccess
 
 # Local debug files
 test.php
