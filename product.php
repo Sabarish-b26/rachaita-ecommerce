@@ -9,7 +9,7 @@ require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/schema.php';
 
-$slug = trim($_GET['slug'] ?? '');
+$slug = is_string($_GET['slug'] ?? null) ? trim($_GET['slug']) : '';
 if (!$slug) { redirect(siteUrl('shop.php')); }
 
 // Fetch product
@@ -45,19 +45,21 @@ $images = dbFetchAll(
 );
 
 // Parse sizes and colors
-$sizes = !empty($product['sizes']) ? json_decode($product['sizes'], true) : [];
-$colors = !empty($product['colors']) ? json_decode($product['colors'], true) : [];
+$sizes = decodeProductOptions($product['sizes']);
+$colors = decodeProductOptions($product['colors']);
 
-// Related products
-$relatedProducts = dbFetchAll(
+// Related products — fetch a small pool and shuffle in PHP (avoids ORDER BY RAND())
+$relatedPool = dbFetchAll(
     "SELECT p.*, 
             (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image
      FROM products p
      WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
-     ORDER BY RAND()
-     LIMIT 4",
+     ORDER BY p.is_featured DESC, p.created_at DESC
+     LIMIT 12",
     [$product['category_id'], $product['id']]
 );
+shuffle($relatedPool);
+$relatedProducts = array_slice($relatedPool, 0, 4);
 
 // Breadcrumbs
 $breadcrumbs = [['label' => 'Home', 'url' => siteUrl()]];
@@ -71,7 +73,8 @@ $currentPage = 'product';
 $pageSeo = [
     'title'       => $product['name'] . ' — ' . SITE_NAME,
     'description' => truncate($product['short_description'] ?: strip_tags($product['description'] ?? ''), 160),
-    'image'       => !empty($images) ? siteUrl('uploads/products/' . $images[0]['image_path']) : '',
+    'og_image'    => !empty($images) ? siteUrl('uploads/products/' . $images[0]['image_path']) : siteUrl('assets/images/og/default-og.png'),
+    'og_type'     => 'product',
 ];
 
 $price = $product['sale_price'] ?: $product['price'];
@@ -114,7 +117,9 @@ require_once __DIR__ . '/includes/header.php';
                 <?php if (count($images) > 1): ?>
                 <div class="product-gallery__thumbs" style="display:flex; gap: var(--sp-2); margin-top: var(--sp-3); overflow-x:auto;">
                     <?php foreach ($images as $i => $img): ?>
-                    <button class="product-gallery__thumb <?= $i === 0 ? 'active' : '' ?>"
+                    <button type="button" class="product-gallery__thumb <?= $i === 0 ? 'active' : '' ?>"
+                            aria-label="View image <?= $i + 1 ?> of <?= count($images) ?>"
+                            aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>"
                             onclick="changeGalleryImage(this, '<?= e(siteUrl('uploads/products/' . $img['image_path'])) ?>')"
                             style="width:72px;height:96px;border-radius:var(--radius-md);overflow:hidden;border:2px solid <?= $i === 0 ? 'var(--clr-accent)' : 'var(--clr-border)' ?>;cursor:pointer;flex-shrink:0;padding:0;">
                         <img src="<?= e(siteUrl('uploads/products/' . $img['image_path'])) ?>"
@@ -156,9 +161,10 @@ require_once __DIR__ . '/includes/header.php';
                         <label class="form-label" style="margin-bottom:0;">Size</label>
                         <button type="button" onclick="openSizeGuide()" style="background:transparent; border:none; color:var(--clr-primary); font-size:var(--fs-sm); font-weight:var(--fw-medium); cursor:pointer; text-decoration:underline;">Size Guide</button>
                     </div>
-                    <div id="size-selector" style="display:flex; gap: var(--sp-2); flex-wrap:wrap;">
+                    <div id="size-selector" role="group" aria-label="Select size" style="display:flex; gap: var(--sp-2); flex-wrap:wrap;">
                         <?php foreach ($sizes as $size): ?>
-                        <button class="size-btn" data-size="<?= e($size) ?>"
+                        <button type="button" class="size-btn" data-size="<?= e($size) ?>"
+                                aria-pressed="false"
                                 onclick="selectSize(this)"
                                 style="padding: var(--sp-2) var(--sp-4); border: 1px solid var(--clr-border); border-radius: var(--radius-md); font-size: var(--fs-sm); font-weight: var(--fw-medium); cursor:pointer; background:transparent; transition: all 150ms;">
                             <?= e($size) ?>
@@ -172,9 +178,10 @@ require_once __DIR__ . '/includes/header.php';
                 <?php if (!empty($colors)): ?>
                 <div class="form-group">
                     <label class="form-label">Color: <span id="selected-color-name"></span></label>
-                    <div id="color-selector" style="display:flex; gap: var(--sp-2); flex-wrap:wrap;">
+                    <div id="color-selector" role="group" aria-label="Select color" style="display:flex; gap: var(--sp-2); flex-wrap:wrap;">
                         <?php foreach ($colors as $color): ?>
-                        <button class="color-btn" data-color="<?= e($color) ?>"
+                        <button type="button" class="color-btn" data-color="<?= e($color) ?>"
+                                aria-pressed="false"
                                 onclick="selectColor(this)"
                                 style="padding: var(--sp-2) var(--sp-4); border: 1px solid var(--clr-border); border-radius: var(--radius-md); font-size: var(--fs-sm); cursor:pointer; background:transparent; transition: all 150ms;">
                             <?= e($color) ?>
@@ -186,11 +193,11 @@ require_once __DIR__ . '/includes/header.php';
 
                 <!-- Quantity -->
                 <div class="form-group">
-                    <label class="form-label">Quantity</label>
+                    <label class="form-label" for="product-qty">Quantity</label>
                     <div class="qty-control">
-                        <button class="qty-control__btn" onclick="changeQty(-1)">−</button>
+                        <button type="button" class="qty-control__btn" onclick="changeQty(-1)" aria-label="Decrease quantity">−</button>
                         <input type="number" class="qty-control__value" id="product-qty" value="1" min="1" max="10" readonly>
-                        <button class="qty-control__btn" onclick="changeQty(1)">+</button>
+                        <button type="button" class="qty-control__btn" onclick="changeQty(1)" aria-label="Increase quantity">+</button>
                     </div>
                 </div>
 
@@ -205,13 +212,14 @@ require_once __DIR__ . '/includes/header.php';
 
                 <!-- CTA Buttons -->
                 <div style="display:flex; gap: var(--sp-3); flex-wrap:wrap;" class="mb-5">
-                    <button class="btn btn-primary btn--lg" id="add-to-cart-btn"
+                    <button type="button" class="btn btn-primary btn--lg" id="add-to-cart-btn"
                             onclick="addProductToCart()"
-                            <?= $product['stock_quantity'] <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
+                            <?= $product['stock_quantity'] <= 0 ? 'disabled aria-disabled="true" style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
                         <?= icon('cart', 20) ?>
-                        Add to Cart
+                        <?= $product['stock_quantity'] <= 0 ? 'Out of Stock' : 'Add to Cart' ?>
                     </button>
-                    <button class="btn btn-whatsapp btn--lg" onclick="orderOnWhatsApp()">
+                    <button type="button" class="btn btn-whatsapp btn--lg" id="whatsapp-order-btn" onclick="orderOnWhatsApp()"
+                            <?= $product['stock_quantity'] <= 0 ? 'disabled aria-disabled="true" style="opacity:0.5;cursor:not-allowed;"' : '' ?>>
                         <?= icon('whatsapp', 20) ?>
                         Order on WhatsApp
                     </button>
@@ -252,11 +260,11 @@ require_once __DIR__ . '/includes/header.php';
 </section>
 
 <!-- Size Guide Modal -->
-<div class="modal-overlay" id="size-guide-modal" aria-hidden="true" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+<div class="modal-overlay" id="size-guide-modal" role="dialog" aria-modal="true" aria-labelledby="size-guide-title" aria-hidden="true" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
     <div class="modal" style="background:var(--clr-surface); width:90%; max-width:500px; border-radius:var(--radius-lg); overflow:hidden; box-shadow:var(--shadow-xl); max-height:90vh; display:flex; flex-direction:column;">
         <div class="modal__header" style="display:flex; justify-content:space-between; align-items:center; padding:var(--sp-4) var(--sp-5); border-bottom:1px solid var(--clr-border);">
-            <h3 class="heading-sm">Indian Size Guide</h3>
-            <button class="modal__close" onclick="closeSizeGuide()" aria-label="Close size guide" style="background:transparent; border:none; cursor:pointer;">
+            <h3 class="heading-sm" id="size-guide-title">Indian Size Guide</h3>
+            <button type="button" class="modal__close" onclick="closeSizeGuide()" aria-label="Close size guide" style="background:transparent; border:none; cursor:pointer;">
                 <?= icon('close', 20) ?>
             </button>
         </div>
@@ -341,17 +349,18 @@ require_once __DIR__ . '/includes/header.php';
 <!-- Sticky Mobile CTA -->
 <div class="sticky-cta" id="sticky-cta">
     <span class="sticky-cta__price"><?= formatPrice($price) ?></span>
-    <button class="btn btn-primary sticky-cta__btn" onclick="addProductToCart()">
-        <?= icon('cart', 18) ?> Add to Cart
+    <button type="button" class="btn btn-primary sticky-cta__btn" onclick="addProductToCart()"
+            <?= $product['stock_quantity'] <= 0 ? 'disabled aria-disabled="true" style="opacity:0.5;"' : '' ?>>
+        <?= icon('cart', 18) ?> <?= $product['stock_quantity'] <= 0 ? 'Out of Stock' : 'Add to Cart' ?>
     </button>
 </div>
 
 <script>
-    // Product data for JS
+    // Product data for JS (HEX flags prevent </script> breakout via product names)
     window.productData = {
         id: <?= (int) $product['id'] ?>,
-        name: <?= json_encode($product['name']) ?>,
-        price: <?= json_encode(formatPrice($price)) ?>,
+        name: <?= json_encode($product['name'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+        price: <?= json_encode(formatPrice($price), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
         hasSizes: <?= json_encode(!empty($sizes)) ?>,
         hasColors: <?= json_encode(!empty($colors)) ?>,
         inStock: <?= json_encode($product['stock_quantity'] > 0) ?>,
