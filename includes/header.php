@@ -21,7 +21,7 @@ sendSecurityHeaders();
 $cartCount = isset($_SESSION['cart']) ? array_sum(array_column($_SESSION['cart'], 'quantity')) : 0;
 
 // Get category tree for navigation
-$categoryTree = getCategoryTree();
+$categoryTree = $categoryTree ?? getCategoryTree(); // Reuse if the page already loaded it
 
 // Generate CSRF token for AJAX
 $csrfToken = generateCsrfToken();
@@ -60,12 +60,15 @@ $pageSeo = $pageSeo ?? [];
 </head>
 <body>
 
+    <!-- Skip to main content (keyboard / screen reader users) -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
     <!-- ═══════════════════════════════════════════════════════
          ANNOUNCEMENT BAR
          ═══════════════════════════════════════════════════════ -->
     <div class="announcement-bar" id="announcement-bar">
-        <span>Free Delivery on All Orders &nbsp;|&nbsp; WhatsApp: <?= e(getSetting('contact_phone', '+91 XXXXX XXXXX')) ?></span>
-        <button class="announcement-bar__close" id="close-announcement" aria-label="Close announcement">
+        <span><?= e(getSetting('announcement_text', 'Free Delivery on All Orders')) ?> &nbsp;|&nbsp; WhatsApp: <?= e(getSetting('contact_phone', '+91 XXXXX XXXXX')) ?></span>
+        <button type="button" class="announcement-bar__close" id="close-announcement" aria-label="Close announcement">
             <?= icon('close', 16) ?>
         </button>
     </div>
@@ -86,7 +89,7 @@ $pageSeo = $pageSeo ?? [];
 
                 <!-- Shop Dropdown -->
                 <div class="nav__dropdown">
-                    <a href="<?= e(siteUrl('shop.php')) ?>" class="nav__link <?= ($currentPage ?? '') === 'shop' ? 'active' : '' ?>">Shop</a>
+                    <a href="<?= e(siteUrl('shop.php')) ?>" class="nav__link <?= ($currentPage ?? '') === 'shop' ? 'active' : '' ?>" aria-haspopup="true">Shop</a>
                     <?php if (!empty($categoryTree)): ?>
                     <div class="nav__dropdown-menu">
                         <?php foreach ($categoryTree as $parentCat): ?>
@@ -114,18 +117,18 @@ $pageSeo = $pageSeo ?? [];
             <!-- Action Buttons -->
             <div class="nav__actions">
                 <!-- Search -->
-                <button class="nav__action-btn" id="search-toggle" aria-label="Search products">
+                <button type="button" class="nav__action-btn" id="search-toggle" aria-label="Search products" aria-expanded="false" aria-controls="search-overlay">
                     <?= icon('search') ?>
                 </button>
 
                 <!-- Cart -->
-                <button class="nav__action-btn" id="cart-toggle" aria-label="View cart">
+                <button type="button" class="nav__action-btn" id="cart-toggle" aria-label="View cart" aria-expanded="false" aria-controls="cart-sidebar">
                     <?= icon('cart') ?>
-                    <span class="cart-badge" id="cart-badge" data-count="<?= $cartCount ?>"><?= $cartCount > 0 ? $cartCount : '' ?></span>
+                    <span class="cart-badge" id="cart-badge" data-count="<?= $cartCount ?>" aria-live="polite"><?= $cartCount > 0 ? $cartCount : '' ?></span>
                 </button>
 
                 <!-- Mobile Menu Toggle -->
-                <button class="nav__menu-toggle" id="menu-toggle" aria-label="Open menu" aria-expanded="false">
+                <button type="button" class="nav__menu-toggle" id="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
                     <?= icon('menu') ?>
                 </button>
             </div>
@@ -135,19 +138,19 @@ $pageSeo = $pageSeo ?? [];
     <!-- ═══════════════════════════════════════════════════════
          MOBILE MENU
          ═══════════════════════════════════════════════════════ -->
-    <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Navigation menu" aria-hidden="true">
         <div class="mobile-menu__header">
             <a href="<?= e(siteUrl()) ?>" class="nav__logo">
                 Rachaita<span class="nav__logo-dot"></span>
             </a>
-            <button class="mobile-menu__close" id="menu-close" aria-label="Close menu">
+            <button type="button" class="mobile-menu__close" id="menu-close" aria-label="Close menu">
                 <?= icon('close') ?>
             </button>
         </div>
 
         <!-- Mobile Search -->
-        <form action="<?= e(siteUrl('search.php')) ?>" method="GET" class="mobile-menu__search mb-5">
-            <input type="text" name="q" class="form-input" placeholder="Search products..." aria-label="Search">
+        <form action="<?= e(siteUrl('search.php')) ?>" method="GET" class="mobile-menu__search mb-5" role="search">
+            <input type="search" name="q" class="form-input" placeholder="Search products..." aria-label="Search">
         </form>
 
         <!-- Mobile Links -->
@@ -177,12 +180,15 @@ $pageSeo = $pageSeo ?? [];
     <!-- ═══════════════════════════════════════════════════════
          SEARCH OVERLAY
          ═══════════════════════════════════════════════════════ -->
-    <div class="search-overlay" id="search-overlay" aria-hidden="true">
+    <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Search products" aria-hidden="true">
         <div class="search-box">
-            <form action="<?= e(siteUrl('search.php')) ?>" method="GET" id="search-form">
-                <input type="text" name="q" class="search-box__input" placeholder="What are you looking for?" aria-label="Search products" autocomplete="off" id="search-input">
+            <form action="<?= e(siteUrl('search.php')) ?>" method="GET" id="search-form" role="search">
+                <input type="search" name="q" class="search-box__input" placeholder="What are you looking for?" aria-label="Search products" autocomplete="off" id="search-input">
+                <button type="button" class="search-overlay__close" id="search-close" aria-label="Close search">
+                    <?= icon('close', 22) ?>
+                </button>
             </form>
-            <div class="search-box__results" id="search-results"></div>
+            <div class="search-box__results" id="search-results" aria-live="polite"></div>
         </div>
     </div>
 
@@ -190,10 +196,10 @@ $pageSeo = $pageSeo ?? [];
          CART SIDEBAR
          ═══════════════════════════════════════════════════════ -->
     <div class="cart-overlay" id="cart-overlay"></div>
-    <aside class="cart-sidebar" id="cart-sidebar" aria-label="Shopping cart">
+    <aside class="cart-sidebar" id="cart-sidebar" role="dialog" aria-modal="true" aria-labelledby="cart-sidebar-title" aria-hidden="true">
         <div class="cart-sidebar__header">
-            <h2 class="cart-sidebar__title">Your Cart (<span id="cart-sidebar-count"><?= $cartCount ?></span>)</h2>
-            <button class="nav__action-btn" id="cart-close" aria-label="Close cart">
+            <h2 class="cart-sidebar__title" id="cart-sidebar-title">Your Cart (<span id="cart-sidebar-count"><?= $cartCount ?></span>)</h2>
+            <button type="button" class="nav__action-btn" id="cart-close" aria-label="Close cart">
                 <?= icon('close') ?>
             </button>
         </div>
