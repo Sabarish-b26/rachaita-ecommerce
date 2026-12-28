@@ -19,18 +19,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 requireCsrf();
 
 $input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    jsonResponse(['error' => 'Invalid request data', 'csrf_token' => generateCsrfToken()], 400);
+}
 $id = filter_var($input['id'] ?? 0, FILTER_VALIDATE_INT);
 
 if (!$id) {
-    jsonResponse(['error' => 'Invalid product ID'], 400);
+    jsonResponse(['error' => 'Invalid product ID', 'csrf_token' => generateCsrfToken()], 400);
 }
 
-// Delete images from filesystem
+// Delete images from filesystem (basename() prevents path traversal)
 $images = dbFetchAll('SELECT image_path FROM product_images WHERE product_id = ?', [$id]);
 foreach ($images as $img) {
-    $filePath = __DIR__ . '/../../uploads/products/' . $img['image_path'];
-    if (file_exists($filePath)) {
-        unlink($filePath);
+    if (empty($img['image_path']) || !is_string($img['image_path'])) {
+        continue;
+    }
+    $filePath = __DIR__ . '/../../uploads/products/' . basename($img['image_path']);
+    if (is_file($filePath)) {
+        @unlink($filePath);
     }
 }
 
