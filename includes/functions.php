@@ -130,31 +130,25 @@ function formatPrice($amount, bool $showDecimals = false): string
  */
 function indianNumberFormat(float $number, int $decimals = 0): string
 {
+    $decimals = max(0, $decimals);
+    // Round first so carries (e.g. 1.999 -> 2.00) are handled correctly
+    $number = round($number, $decimals);
     $negative = $number < 0;
     $number = abs($number);
-    $decimalPart = '';
 
-    if ($decimals > 0) {
-        $decimalPart = '.' . str_pad(
-            (string) round(($number - floor($number)) * pow(10, $decimals)),
-            $decimals,
-            '0',
-            STR_PAD_LEFT
-        );
-        $number = floor($number);
-    }
+    $formatted = number_format($number, $decimals, '.', '');
+    $parts = explode('.', $formatted);
+    $intPart = $parts[0];
+    $decimalPart = isset($parts[1]) ? '.' . $parts[1] : '';
 
-    $number = (int) $number;
-    $str = (string) $number;
-    $len = strlen($str);
-
+    $len = strlen($intPart);
     if ($len <= 3) {
-        return ($negative ? '-' : '') . $str . $decimalPart;
+        return ($negative ? '-' : '') . $intPart . $decimalPart;
     }
 
     // Last 3 digits
-    $result = substr($str, -3);
-    $remaining = substr($str, 0, -3);
+    $result = substr($intPart, -3);
+    $remaining = substr($intPart, 0, -3);
 
     // Group remaining in pairs
     while (strlen($remaining) > 2) {
@@ -385,12 +379,29 @@ function getCategoryTree(): array
 
     foreach ($all as $cat) {
         $cat['children'] = [];
-        $map[$cat['id']] = $cat;
+        $map[(int) $cat['id']] = $cat;
     }
 
     foreach ($map as $id => &$cat) {
-        if ($cat['parent_id'] && isset($map[$cat['parent_id']])) {
-            $map[$cat['parent_id']]['children'][] = &$cat;
+        $parentId = $cat['parent_id'] ? (int) $cat['parent_id'] : 0;
+
+        // Guard against self-parenting / cyclic parent chains
+        $isCyclic = false;
+        if ($parentId !== 0 && isset($map[$parentId])) {
+            $walk = $parentId;
+            $steps = 0;
+            while ($walk && isset($map[$walk]) && $steps < 100) {
+                if ($walk === $id) {
+                    $isCyclic = true;
+                    break;
+                }
+                $walk = $map[$walk]['parent_id'] ? (int) $map[$walk]['parent_id'] : 0;
+                $steps++;
+            }
+        }
+
+        if ($parentId !== 0 && isset($map[$parentId]) && !$isCyclic) {
+            $map[$parentId]['children'][] = &$cat;
         } else {
             $tree[] = &$cat;
         }
