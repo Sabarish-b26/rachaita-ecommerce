@@ -10,12 +10,18 @@
     const origUpdate = window.updateCartQty;
 
     window.removeFromCart = async function (key) {
-        await origRemove(key);
-        setTimeout(() => window.location.reload(), 500);
+        const ok = await origRemove(key);
+        if (ok) {
+            setTimeout(() => window.location.reload(), 500);
+        }
+        return ok;
     };
 
     window.updateCartQty = async function (key, quantity) {
-        await origUpdate(key, quantity);
-        setTimeout(() => window.location.reload(), 500);
+        const ok = await origUpdate(key, quantity);
+        if (ok) {
+            setTimeout(() => window.location.reload(), 500);
+        }
+        return ok;
     };
 })();
