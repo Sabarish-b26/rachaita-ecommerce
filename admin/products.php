@@ -8,8 +8,8 @@ $adminPage = 'products';
 $adminTitle = 'Products';
 
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$limit = 20;
-$offset = ($page - 1) * $limit;
+$limit = (int) ADMIN_ITEMS_PER_PAGE;
+$offset = (int) (($page - 1) * $limit);
 
 $total = (int) (dbFetchOne('SELECT COUNT(*) as cnt FROM products')['cnt'] ?? 0);
 $totalPages = max(1, (int) ceil($total / $limit));
@@ -87,7 +87,8 @@ require_once __DIR__ . '/includes/admin-header.php';
                             <a href="<?= e(siteUrl('admin/product-edit.php?id=' . $p['id'])) ?>" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);">
                                 <?= icon('edit', 14) ?> Edit
                             </a>
-                            <button class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);color:var(--clr-error);"
+                            <button type="button" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);color:var(--clr-error);"
+                                    aria-label="Delete <?= e($p['name']) ?>"
                                     onclick="if(confirm('Delete this product?')) deleteProduct(<?= (int) $p['id'] ?>)">
                                 <?= icon('trash', 14) ?>
                             </button>
@@ -100,10 +101,10 @@ require_once __DIR__ . '/includes/admin-header.php';
     </div>
 
     <?php if ($totalPages > 1): ?>
-    <nav class="pagination mt-5">
+    <nav class="pagination mt-5" aria-label="Products pagination">
         <?php for ($i = 1; $i <= $totalPages; $i++): ?>
         <a href="<?= e(siteUrl('admin/products.php?page=' . $i)) ?>"
-           class="pagination__btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+           class="pagination__btn <?= $i === $page ? 'active' : '' ?>"<?= $i === $page ? ' aria-current="page"' : '' ?>><?= $i ?></a>
         <?php endfor; ?>
     </nav>
     <?php endif; ?>
