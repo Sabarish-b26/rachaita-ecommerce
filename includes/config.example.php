@@ -56,6 +56,7 @@ define('SESSION_COOKIE_LIFETIME', 604800); // 7 days for cart persistence
 define('MAX_LOGIN_ATTEMPTS', 5);
 define('LOCKOUT_DURATION', 900);          // 15 minutes in seconds
 define('BCRYPT_COST', 12);                // password_hash cost factor
+define('TRUST_PROXY_HEADERS', false);     // Set true ONLY behind a trusted CDN/reverse proxy
 
 // ──────────────────────────────────────────────────────────────
 // Rate Limiting
