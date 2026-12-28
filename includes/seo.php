@@ -25,7 +25,7 @@ function renderMeta(array $seo = []): string
     $title = e($seo['title'] ?? SITE_NAME . ' — ' . SITE_TAGLINE);
     $description = e(truncate($seo['description'] ?? 'Discover premium clothing for men, women & kids at Rachaita. Shop the latest styles with WhatsApp ordering and free delivery on all orders.', 160));
     $canonical = e($seo['canonical'] ?? getCurrentUrl());
-    $ogImage = e($seo['og_image'] ?? siteUrl('assets/images/og/default-og.jpg'));
+    $ogImage = e($seo['og_image'] ?? siteUrl('assets/images/og/default-og.png'));
     $ogType = e($seo['og_type'] ?? 'website');
     $siteName = e(SITE_NAME);
 
@@ -77,7 +77,7 @@ function renderProductMeta(array $product): string
     $primaryImage = getProductPrimaryImage((int) $product['id']);
     $imageUrl = $primaryImage
         ? siteUrl('uploads/products/' . $primaryImage)
-        : siteUrl('assets/images/og/default-og.jpg');
+        : siteUrl('assets/images/og/default-og.png');
 
     return renderMeta([
         'title'       => $product['name'] . ' — ' . SITE_NAME,
@@ -95,10 +95,13 @@ function renderProductMeta(array $product): string
  */
 function getCurrentUrl(): string
 {
-    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    // Build from the configured SITE_URL so a spoofed Host header cannot
+    // be reflected into canonical / Open Graph URLs.
     $uri = $_SERVER['REQUEST_URI'] ?? '/';
-    return $protocol . '://' . $host . $uri;
+    if (!is_string($uri) || $uri === '' || $uri[0] !== '/') {
+        $uri = '/';
+    }
+    return rtrim(SITE_URL, '/') . $uri;
 }
 
 /**
