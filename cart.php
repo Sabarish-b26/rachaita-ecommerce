@@ -9,7 +9,7 @@ require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/cart-functions.php';
 
 $currentPage = 'cart';
-$pageSeo = ['title' => 'Your Cart — ' . SITE_NAME, 'robots' => 'noindex, nofollow'];
+$pageSeo = ['title' => 'Your Cart — ' . SITE_NAME, 'noindex' => true];
 $pageScripts = ['assets/js/cart.js'];
 
 $cartData = getCartData();
@@ -64,7 +64,7 @@ require_once __DIR__ . '/includes/header.php';
                                 </p>
                                 <p class="body-sm text-muted mt-1">Product ID: RC-<?= str_pad($item['product_id'], 4, '0', STR_PAD_LEFT) ?></p>
                             </div>
-                            <button class="cart-item__remove"
+                            <button type="button" class="cart-item__remove"
                                     onclick="removeFromCart('<?= e($item['key']) ?>')"
                                     aria-label="Remove <?= e($item['name']) ?>">
                                 <?= icon('trash', 20) ?>
@@ -73,9 +73,9 @@ require_once __DIR__ . '/includes/header.php';
 
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--sp-4);">
                             <div class="qty-control">
-                                <button class="qty-control__btn" onclick="updateCartQty('<?= e($item['key']) ?>', <?= $item['quantity'] - 1 ?>)">−</button>
-                                <span class="qty-control__value"><?= $item['quantity'] ?></span>
-                                <button class="qty-control__btn" onclick="updateCartQty('<?= e($item['key']) ?>', <?= $item['quantity'] + 1 ?>)">+</button>
+                                <button type="button" class="qty-control__btn" onclick="updateCartQty('<?= e($item['key']) ?>', <?= $item['quantity'] - 1 ?>)" aria-label="Decrease quantity for <?= e($item['name']) ?>">−</button>
+                                <span class="qty-control__value" aria-label="Quantity"><?= $item['quantity'] ?></span>
+                                <button type="button" class="qty-control__btn" onclick="updateCartQty('<?= e($item['key']) ?>', <?= $item['quantity'] + 1 ?>)" aria-label="Increase quantity for <?= e($item['name']) ?>">+</button>
                             </div>
                             <div>
                                 <span class="price-display"><?= $item['line_formatted'] ?></span>
