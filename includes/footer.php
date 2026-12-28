@@ -84,15 +84,15 @@
     <!-- ═══════════════════════════════════════════════════════
          EXIT INTENT POPUP
          ═══════════════════════════════════════════════════════ -->
-    <div class="popup-overlay" id="exit-popup" aria-hidden="true">
+    <div class="popup-overlay" id="exit-popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" aria-hidden="true">
         <div class="popup">
-            <button class="popup__close" id="popup-close" aria-label="Close popup">
+            <button type="button" class="popup__close" id="popup-close" aria-label="Close popup">
                 <?= icon('close', 20) ?>
             </button>
             <div class="popup__icon">
                 <?= icon('whatsapp', 64) ?>
             </div>
-            <h3 class="popup__title">Have questions?</h3>
+            <h3 class="popup__title" id="popup-title">Have questions?</h3>
             <p class="popup__text">Chat with us on WhatsApp! We're happy to help you find the perfect outfit for any occasion.</p>
             <div class="popup__cta">
                 <a href="<?= e(buildWhatsAppUrl('Hi! I was browsing your store and need some help.')) ?>"
@@ -109,10 +109,10 @@
     <!-- ═══════════════════════════════════════════════════════
          SCRIPTS
          ═══════════════════════════════════════════════════════ -->
-    <script src="<?= e(siteUrl('assets/js/app.js')) ?>"></script>
+    <script src="<?= e(siteUrl('assets/js/app.js')) ?>" defer></script>
     <?php if (!empty($pageScripts)): ?>
     <?php foreach ((array) $pageScripts as $script): ?>
-    <script src="<?= e(siteUrl($script)) ?>"></script>
+    <script src="<?= e(siteUrl($script)) ?>" defer></script>
     <?php endforeach; ?>
     <?php endif; ?>
 
