@@ -11,9 +11,9 @@ require_once __DIR__ . '/includes/schema.php';
 $currentPage = 'shop';
 
 // Get parameters
-$categorySlug = trim($_GET['category'] ?? '');
-$filterType   = trim($_GET['filter'] ?? '');
-$sortBy       = trim($_GET['sort'] ?? 'newest');
+$categorySlug = is_string($_GET['category'] ?? null) ? trim($_GET['category']) : '';
+$filterType   = is_string($_GET['filter'] ?? null) ? trim($_GET['filter']) : '';
+$sortBy       = is_string($_GET['sort'] ?? null) ? trim($_GET['sort']) : 'newest';
 $page         = max(1, (int) ($_GET['page'] ?? 1));
 
 // Build query
@@ -69,7 +69,8 @@ $countRow = dbFetchOne("SELECT COUNT(*) as cnt FROM products p WHERE {$whereStr}
 $totalProducts = $countRow ? (int) $countRow['cnt'] : 0;
 $totalPages = max(1, (int) ceil($totalProducts / PRODUCTS_PER_PAGE));
 $page = min($page, $totalPages);
-$offset = ($page - 1) * PRODUCTS_PER_PAGE;
+$limit = (int) PRODUCTS_PER_PAGE;
+$offset = (int) (($page - 1) * $limit);
 
 // Fetch products
 $products = dbFetchAll(
@@ -79,7 +80,7 @@ $products = dbFetchAll(
      LEFT JOIN categories c ON p.category_id = c.id
      WHERE {$whereStr}
      ORDER BY {$orderBy}
-     LIMIT " . PRODUCTS_PER_PAGE . " OFFSET {$offset}",
+     LIMIT {$limit} OFFSET {$offset}",
     $params
 );
 
@@ -121,7 +122,7 @@ require_once __DIR__ . '/includes/header.php';
 
             <!-- Sort & Filter Controls -->
             <div class="shop-controls" style="display:flex; gap: var(--sp-3); align-items:center;">
-                <select class="form-select" id="sort-select" style="width:auto; min-height:40px; padding: var(--sp-2) var(--sp-4);"
+                <select class="form-select" id="sort-select" aria-label="Sort products" style="width:auto; min-height:40px; padding: var(--sp-2) var(--sp-4);"
                         onchange="window.location.href=updateQueryParam('sort', this.value)">
                     <option value="newest" <?= $sortBy === 'newest' ? 'selected' : '' ?>>Newest First</option>
                     <option value="price_low" <?= $sortBy === 'price_low' ? 'selected' : '' ?>>Price: Low to High</option>
@@ -183,7 +184,8 @@ require_once __DIR__ . '/includes/header.php';
                             Select Options
                         </a>
                         <?php else: ?>
-                        <button class="product-card__quick-add"
+                        <button type="button" class="product-card__quick-add"
+                                aria-label="Add <?= e($product['name']) ?> to cart"
                                 onclick="addToCart(<?= (int) $product['id'] ?>, 1, '', '')">
                             Add to Cart
                         </button>
@@ -220,6 +222,7 @@ require_once __DIR__ . '/includes/header.php';
 
             <a href="<?= e(siteUrl($baseUrl . max(1, $page - 1))) ?>"
                class="pagination__btn <?= $page <= 1 ? 'disabled' : '' ?>"
+               <?= $page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' ?>
                aria-label="Previous page"><?= icon('arrow-left', 16) ?></a>
 
             <?php
@@ -235,7 +238,7 @@ require_once __DIR__ . '/includes/header.php';
 
             <?php for ($i = $start; $i <= $end; $i++): ?>
             <a href="<?= e(siteUrl($baseUrl . $i)) ?>"
-               class="pagination__btn <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+               class="pagination__btn <?= $i === $page ? 'active' : '' ?>"<?= $i === $page ? ' aria-current="page"' : '' ?>><?= $i ?></a>
             <?php endfor; ?>
 
             <?php if ($end < $totalPages): ?>
@@ -245,6 +248,7 @@ require_once __DIR__ . '/includes/header.php';
 
             <a href="<?= e(siteUrl($baseUrl . min($totalPages, $page + 1))) ?>"
                class="pagination__btn <?= $page >= $totalPages ? 'disabled' : '' ?>"
+               <?= $page >= $totalPages ? 'aria-disabled="true" tabindex="-1"' : '' ?>
                aria-label="Next page"><?= icon('arrow-right', 16) ?></a>
         </nav>
         <?php endif; ?>
