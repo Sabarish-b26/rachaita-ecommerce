@@ -32,7 +32,7 @@ The following files must never be committed to version control (enforced via `.g
 - Environment and key files (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`)
 - Raw database dumps and archives (`*.sql` except sanitized `database/schema.sql`, `*.zip`, `*.tar.gz`, `*.rar`, `*.bak`)
 - Runtime logs (`logs/*` except `logs/.gitkeep`)
-- Uploaded product media (`uploads/products/*` except `uploads/products/.htaccess`)
+- Uploaded product and category media (`uploads/products/*`, `uploads/categories/*`, except each directory's `.htaccess`)
 - Local debug scripts (`test.php`)
 
 If a secret is ever committed accidentally, rotate the credential immediately and purge it from repository history.
@@ -52,25 +52,27 @@ The repository implements the following baseline protections:
 - Password strength checks requiring at least 8 characters, uppercase, lowercase, and a digit
 - Constant-time `password_verify()` check (including a dummy verification when a username is not found)
 - Brute-force lockout after `5` failed login attempts (`MAX_LOGIN_ATTEMPTS`) for `15` minutes (`LOCKOUT_DURATION`)
-- Session ID regeneration via `session_regenerate_id(true)` on login, logout, timeout, and fingerprint mismatch
+- Session ID regeneration via `session_regenerate_id(true)` (and CSRF token rotation) on login, logout, timeout, and fingerprint mismatch
 - Admin inactivity timeout (`SESSION_TIMEOUT` = 30 minutes) and IP + User-Agent fingerprint binding via `requireAdminAuth()`
 - Session cookie settings: custom name `RACHAITA_SID`, `HttpOnly`, `SameSite=Strict`, `use_strict_mode=1`, `use_only_cookies=1`, `use_trans_sid=0`, `sid_length=48`, `sid_bits_per_character=6`, and `Secure` enabled when `APP_ENV === 'production'`
 
 ### CSRF, Validation & Rate Limiting (`includes/security.php`, `api/contact.php`)
-- CSRF tokens generated with `random_bytes(32)` and compared using timing-safe `hash_equals()` (`verifyCsrfToken` / `requireCsrf`), accepted via form field or `X-CSRF-Token` header and consumed after verification on `main`
-- Server-side input validators for names, emails, Indian 10-digit phone numbers, prices, quantities (`1–10`), and slugs
+- Per-session CSRF tokens generated with `random_bytes(32)`, compared using timing-safe `hash_equals()` (`verifyCsrfToken` / `requireCsrf`), accepted via form field or `X-CSRF-Token` header, and rotated on authentication changes (`regenerateSession()` / `generateCsrfToken(true)`)
+- Server-side input validators with explicit string type checks for names, emails, Indian 10-digit phone numbers, prices, quantities (`1–10`), and slugs
+- Proxy/CDN IP headers (`CF-Connecting-IP`, `X-Forwarded-For`) ignored unless `TRUST_PROXY_HEADERS` is explicitly set to `true` in `config.php`; validated with `filter_var(..., FILTER_VALIDATE_IP)`
 - Database-backed IP rate limiting for the contact form (`CONTACT_RATE_LIMIT` = `3` submissions per `CONTACT_RATE_WINDOW` = `3600` seconds)
 
-### Upload Protection (`includes/security.php`, `uploads/products/.htaccess`)
+### Upload Protection (`includes/security.php`, `uploads/products/.htaccess`, `uploads/categories/.htaccess`)
 - Upload checks covering PHP upload error codes, `MAX_UPLOAD_SIZE` (2 MB), allowed extensions (`jpg`, `jpeg`, `png`, `webp`), `finfo(FILEINFO_MIME_TYPE)`, and `getimagesize()`
-- Image re-encoding through GD (`safeImageUpload()`) with optional resizing to strip embedded metadata and polyglot payloads
-- Apache rules in `uploads/products/.htaccess` blocking script execution (`Options -ExecCGI`, `RemoveHandler`, denying `.php`/`.phtml`/`.phar`/`.cgi`/`.pl`/`.py`/`.jsp`/`.asp`/`.sh`, and allowing only `jpg|jpeg|png|webp|gif` files)
+- Image re-encoding directly from the upload temp file through GD (`safeImageUpload()`) with resizing to `MAX_IMAGE_WIDTH` to strip embedded metadata and polyglot payloads
+- Apache rules in `uploads/products/.htaccess` and `uploads/categories/.htaccess` blocking script execution (`Options -ExecCGI`, `RemoveHandler`, denying `.php`/`.phtml`/`.phar`/`.cgi`/`.pl`/`.py`/`.jsp`/`.asp`/`.sh`, and allowing only `jpg|jpeg|png|webp|gif` files)
 
-### HTTP & Apache Hardening (`.htaccess`, `includes/.htaccess`, `includes/security.php`)
+### HTTP & Apache Hardening (`.htaccess`, `includes/.htaccess`, `includes/security.php`, `includes/seo.php`)
 - Direct HTTP access denied for `includes/` and sensitive root PHP include filenames
 - Dotfiles (except `.well-known`), `database/`, and `logs/` blocked via `mod_rewrite`
 - Directory listing disabled (`Options -Indexes`)
-- Response headers from `sendSecurityHeaders()`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Content-Security-Policy`
+- Canonical and Open Graph URLs built from configured `SITE_URL` instead of `$_SERVER['HTTP_HOST']` to prevent Host header injection
+- Response headers from `sendSecurityHeaders()`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and a `Content-Security-Policy` with `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, and `frame-ancestors 'self'`
 - Apache `mod_headers` fallback sets `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`
 
 ## Production Hardening Checklist
@@ -87,7 +89,6 @@ Before deploying publicly:
 
 ## Known Considerations
 
-- **Proxy IP headers:** `getClientIp()` on `main` reads `HTTP_CF_CONNECTING_IP` and `HTTP_X_FORWARDED_FOR` directly when present. Behind untrusted direct traffic, clients can spoof those headers to affect IP-based rate limiting and admin session fingerprinting; only expose the app behind a reverse proxy/CDN that overwrites them, or restrict `getClientIp()` to `REMOTE_ADDR`.
+- **Proxy IP headers:** Leave `TRUST_PROXY_HEADERS` set to `false` in `includes/config.php` unless the app sits strictly behind a reverse proxy/CDN that overwrites `CF-Connecting-IP` and `X-Forwarded-For`.
 - **Content Security Policy:** The current CSP allows `'unsafe-inline'` for `script-src` and `style-src`. Consider moving inline scripts/styles to external files or nonces to tighten XSS defense.
-- **Single-use CSRF tokens:** On `main`, tokens are unset on verification, which can trigger `403` errors across concurrent AJAX requests or multiple open tabs.
-- **Delete path hygiene:** Keep `product_images.image_path` strictly validated as safe basenames without directory traversal segments before filesystem deletion in `admin/api/product-delete.php`.
+- **Delete path hygiene:** Keep `product_images.image_path` strictly validated as safe basenames without directory traversal segments before filesystem deletion in `admin/api/product-delete.php` (category image deletion already uses `basename()`).
