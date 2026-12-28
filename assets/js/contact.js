@@ -51,6 +51,10 @@
                 showFieldError('message', 'Message must be at least 10 characters');
                 hasErrors = true;
             }
+            if (phone && !/^[\d\s\-\(\)\+]{10,15}$/.test(phone)) {
+                showFieldError('phone', 'Please enter a valid phone number');
+                hasErrors = true;
+            }
 
             if (hasErrors) return;
 
@@ -79,8 +83,14 @@
 
                 if (data.success) {
                     form.style.display = 'none';
-                    if (successDiv) successDiv.style.display = 'block';
-                    showToast(data.message, 'success');
+                    if (successDiv) {
+                        successDiv.style.display = 'block';
+                        successDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        successDiv.setAttribute('role', 'status');
+                        successDiv.setAttribute('tabindex', '-1');
+                        successDiv.focus({ preventScroll: true });
+                    }
+                    showToast(data.message || 'Message sent!', 'success');
                 } else if (data.errors) {
                     Object.keys(data.errors).forEach(field => {
                         showFieldError(field, data.errors[field]);
