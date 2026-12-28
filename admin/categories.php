@@ -10,73 +10,113 @@ $adminTitle = 'Categories';
 $error = '';
 $success = '';
 
+/**
+ * Validate, sanitize and save a category image upload.
+ * Returns the stored filename or null when no (valid) image was provided.
+ */
+function saveCategoryImage(?string &$error): ?string
+{
+    if (empty($_FILES['image']['name']) || ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    $validation = validateImageUpload($_FILES['image']);
+    if (!$validation['valid']) {
+        $error = $validation['error'];
+        return null;
+    }
+
+    $uploadDir = __DIR__ . '/../uploads/categories/';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0755, true);
+    }
+
+    $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
+    $imageName = 'cat_' . bin2hex(random_bytes(8)) . '.' . $ext;
+
+    if (!safeImageUpload($_FILES['image']['tmp_name'], $uploadDir . $imageName, MAX_IMAGE_WIDTH)) {
+        $error = 'Failed to process category image.';
+        return null;
+    }
+
+    return $imageName;
+}
+
 // Handle add/edit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf();
 
     $action = $_POST['action'] ?? '';
-    $name = trim($_POST['name'] ?? '');
+    $name = is_string($_POST['name'] ?? null) ? trim($_POST['name']) : '';
     $parentId = (int) ($_POST['parent_id'] ?? 0) ?: null;
     $isActive = isset($_POST['is_active']) ? 1 : 0;
 
     if (empty($name)) {
         $error = 'Category name is required.';
     } else {
-        $slug = generateSlug($name);
+        $slug = generateSlug($name) ?: 'category-' . time();
 
         if ($action === 'add') {
             $existing = dbFetchOne('SELECT id FROM categories WHERE slug = ?', [$slug]);
             if ($existing) {
                 $error = 'A category with this name already exists.';
             } else {
-                $imageName = null;
-                if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-                    $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-                    if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                        $imageName = uniqid('cat_') . '.' . $ext;
-                        move_uploaded_file($_FILES['image']['tmp_name'], __DIR__ . '/../uploads/categories/' . $imageName);
-                    }
+                $imageName = saveCategoryImage($error);
+                if (empty($error)) {
+                    $sortOrder = (int) (dbFetchOne('SELECT MAX(sort_order) as max_sort FROM categories')['max_sort'] ?? 0) + 1;
+                    dbInsert(
+                        'INSERT INTO categories (name, slug, parent_id, is_active, sort_order, image) VALUES (?, ?, ?, ?, ?, ?)',
+                        [$name, $slug, $parentId, $isActive, $sortOrder, $imageName]
+                    );
+                    $success = 'Category added!';
                 }
-
-                $sortOrder = (int) (dbFetchOne('SELECT MAX(sort_order) as max_sort FROM categories')['max_sort'] ?? 0) + 1;
-                dbInsert(
-                    'INSERT INTO categories (name, slug, parent_id, is_active, sort_order, image) VALUES (?, ?, ?, ?, ?, ?)',
-                    [$name, $slug, $parentId, $isActive, $sortOrder, $imageName]
-                );
-                $success = 'Category added!';
             }
         } elseif ($action === 'edit') {
             $catId = (int) ($_POST['category_id'] ?? 0);
             if ($catId) {
-                $imageUpdateSql = '';
-                $params = [$name, $parentId, $isActive];
-
-                if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-                    $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-                    if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                        $imageName = uniqid('cat_') . '.' . $ext;
-                        move_uploaded_file($_FILES['image']['tmp_name'], __DIR__ . '/../uploads/categories/' . $imageName);
-                        $imageUpdateSql = ', image=?';
-                        $params[] = $imageName;
-                    }
+                if ($parentId === $catId) {
+                    $parentId = null; // Prevent self-parenting
                 }
-                
-                $params[] = $catId;
+                $oldCat = dbFetchOne('SELECT image FROM categories WHERE id = ?', [$catId]);
+                $newImage = saveCategoryImage($error);
 
-                dbExecute(
-                    "UPDATE categories SET name=?, parent_id=?, is_active=? {$imageUpdateSql} WHERE id=?",
-                    $params
-                );
-                $success = 'Category updated!';
+                if (empty($error)) {
+                    $imageUpdateSql = '';
+                    $params = [$name, $parentId, $isActive];
+
+                    if ($newImage !== null) {
+                        $imageUpdateSql = ', image=?';
+                        $params[] = $newImage;
+                    }
+
+                    $params[] = $catId;
+
+                    dbExecute(
+                        "UPDATE categories SET name=?, parent_id=?, is_active=? {$imageUpdateSql} WHERE id=?",
+                        $params
+                    );
+
+                    // Remove the replaced image file
+                    if ($newImage !== null && !empty($oldCat['image'])) {
+                        $oldPath = __DIR__ . '/../uploads/categories/' . basename($oldCat['image']);
+                        if (is_file($oldPath)) @unlink($oldPath);
+                    }
+
+                    $success = 'Category updated!';
+                }
             }
         } elseif ($action === 'delete') {
             $catId = (int) ($_POST['category_id'] ?? 0);
             if ($catId) {
                 // Move children to parent
-                $cat = dbFetchOne('SELECT parent_id FROM categories WHERE id = ?', [$catId]);
+                $cat = dbFetchOne('SELECT parent_id, image FROM categories WHERE id = ?', [$catId]);
                 dbExecute('UPDATE categories SET parent_id = ? WHERE parent_id = ?', [$cat['parent_id'] ?? null, $catId]);
                 dbExecute('UPDATE products SET category_id = NULL WHERE category_id = ?', [$catId]);
                 dbExecute('DELETE FROM categories WHERE id = ?', [$catId]);
+                if (!empty($cat['image'])) {
+                    $imgPath = __DIR__ . '/../uploads/categories/' . basename($cat['image']);
+                    if (is_file($imgPath)) @unlink($imgPath);
+                }
                 $success = 'Category deleted.';
             }
         }
@@ -122,14 +162,14 @@ require_once __DIR__ . '/includes/admin-header.php';
                     <td><?= (int) $cat['product_count'] ?></td>
                     <td><span class="status <?= $cat['is_active'] ? 'status--active' : 'status--inactive' ?>"><?= $cat['is_active'] ? 'Active' : 'Hidden' ?></span></td>
                     <td>
-                        <button type="button" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);" onclick="editCategory(<?= (int) $cat['id'] ?>, '<?= e(addslashes($cat['name'])) ?>', '<?= (int) $cat['parent_id'] ?>', <?= $cat['is_active'] ? 'true' : 'false' ?>)">
+                        <button type="button" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);" aria-label="Edit <?= e($cat['name']) ?>" onclick="editCategory(<?= (int) $cat['id'] ?>, <?= e(json_encode($cat['name'])) ?>, <?= (int) $cat['parent_id'] ?>, <?= $cat['is_active'] ? 'true' : 'false' ?>)">
                             <?= icon('edit', 14) ?>
                         </button>
                         <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this category?')">
                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="category_id" value="<?= (int) $cat['id'] ?>">
-                            <button type="submit" class="btn btn--sm btn-ghost" style="color:var(--clr-error);border:1px solid var(--clr-border);">
+                            <button type="submit" class="btn btn--sm btn-ghost" style="color:var(--clr-error);border:1px solid var(--clr-border);" aria-label="Delete <?= e($cat['name']) ?>">
                                 <?= icon('trash', 14) ?>
                             </button>
                         </form>
