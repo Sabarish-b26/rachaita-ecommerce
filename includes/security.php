@@ -13,49 +13,50 @@ require_once __DIR__ . '/config.php';
 // ──────────────────────────────────────────────────────────────
 
 /**
- * Generate a CSRF token and store in session.
+ * Generate (or return the existing) CSRF token and store it in the session.
+ * A stable per-session token avoids breaking concurrent AJAX requests and
+ * multiple open tabs (single-use tokens caused spurious 403s).
+ * Pass $rotate = true on login/logout to invalidate the previous token.
  *
+ * @param bool $rotate Force a brand-new token
  * @return string The CSRF token
  */
-function generateCsrfToken(): string
+function generateCsrfToken(bool $rotate = false): string
 {
-    $token = bin2hex(random_bytes(32));
-    $_SESSION[CSRF_TOKEN_NAME] = $token;
-    return $token;
+    if ($rotate || empty($_SESSION[CSRF_TOKEN_NAME])) {
+        $_SESSION[CSRF_TOKEN_NAME] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION[CSRF_TOKEN_NAME];
 }
 
 /**
  * Verify a submitted CSRF token against the session token.
- * Single-use: token is consumed after verification.
+ * Timing-safe comparison. The token remains valid for the session lifetime
+ * so parallel requests and multiple tabs keep working; it is rotated on
+ * authentication changes via generateCsrfToken(true) / regenerateSession().
  *
  * @param string $submittedToken Token from form/header
  * @return bool
  */
 function verifyCsrfToken(string $submittedToken): bool
 {
-    if (empty($submittedToken) || !isset($_SESSION[CSRF_TOKEN_NAME])) {
+    if (empty($submittedToken) || empty($_SESSION[CSRF_TOKEN_NAME])) {
         return false;
     }
 
-    // Timing-safe comparison
-    $valid = hash_equals($_SESSION[CSRF_TOKEN_NAME], $submittedToken);
-
-    // Single-use: always consume the token
-    unset($_SESSION[CSRF_TOKEN_NAME]);
-
-    return $valid;
+    return hash_equals($_SESSION[CSRF_TOKEN_NAME], $submittedToken);
 }
 
 /**
  * Get CSRF token from POST data or request header.
+ * Always returns a string even if a client sends an array payload.
  *
  * @return string
  */
 function getCsrfFromRequest(): string
 {
-    return $_POST[CSRF_TOKEN_NAME]
-        ?? $_SERVER['HTTP_X_CSRF_TOKEN']
-        ?? '';
+    $token = $_POST[CSRF_TOKEN_NAME] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    return is_string($token) ? $token : '';
 }
 
 /**
@@ -84,8 +85,11 @@ function requireCsrf(): void
  * @param string $name
  * @return string|false Cleaned name or false
  */
-function validateName(string $name)
+function validateName($name)
 {
+    if (!is_string($name)) {
+        return false;
+    }
     $name = trim($name);
     if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
         return false;
@@ -100,11 +104,14 @@ function validateName(string $name)
 /**
  * Validate an email address.
  *
- * @param string $email
+ * @param mixed $email
  * @return string|false Cleaned email or false
  */
-function validateEmail(string $email)
+function validateEmail($email)
 {
+    if (!is_string($email)) {
+        return false;
+    }
     $email = trim($email);
     $filtered = filter_var($email, FILTER_VALIDATE_EMAIL);
     if ($filtered === false || mb_strlen($filtered) > 100) {
@@ -116,11 +123,14 @@ function validateEmail(string $email)
 /**
  * Validate an Indian phone number (10 digits starting with 6-9).
  *
- * @param string $phone
+ * @param mixed $phone
  * @return string|false Cleaned phone or false
  */
-function validatePhone(string $phone)
+function validatePhone($phone)
 {
+    if (!is_string($phone)) {
+        return false;
+    }
     $phone = preg_replace('/[\s\-\(\)\+]/', '', trim($phone));
     // Remove country code prefix if present
     if (str_starts_with($phone, '91') && strlen($phone) === 12) {
@@ -167,8 +177,11 @@ function validateQuantity($quantity): int|false
  * @param string $slug
  * @return string|false
  */
-function validateSlug(string $slug)
+function validateSlug($slug)
 {
+    if (!is_string($slug)) {
+        return false;
+    }
     $slug = trim($slug);
     if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
         return false;
@@ -212,25 +225,34 @@ function isRateLimited(string $ip): bool
 function regenerateSession(): void
 {
     session_regenerate_id(true);
+    // Rotate the CSRF token alongside the session ID to prevent fixation
+    generateCsrfToken(true);
 }
 
 /**
- * Get the client's IP address (handles proxies).
+ * Get the client's IP address.
+ * Proxy/CDN headers are only honoured when TRUST_PROXY_HEADERS is enabled,
+ * otherwise a client could spoof them to bypass rate limiting.
  *
  * @return string
  */
 function getClientIp(): string
 {
-    // Check for Cloudflare
-    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-        return $_SERVER['HTTP_CF_CONNECTING_IP'];
+    if (TRUST_PROXY_HEADERS) {
+        $cfIp = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+        if ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP)) {
+            return $cfIp;
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $ips = explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR']);
+            $candidate = trim($ips[0]);
+            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+                return $candidate;
+            }
+        }
     }
-    // Check for proxy
-    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-        return trim($ips[0]);
-    }
-    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : '0.0.0.0';
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -244,9 +266,9 @@ function sendSecurityHeaders(): void
 {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
-    header('X-XSS-Protection: 1; mode=block');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'");
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
 }
 
 // ──────────────────────────────────────────────────────────────
