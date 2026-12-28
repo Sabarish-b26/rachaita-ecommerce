@@ -19,18 +19,25 @@
         document.querySelectorAll('.product-gallery__thumb').forEach(btn => {
             btn.style.borderColor = 'var(--clr-border)';
             btn.classList.remove('active');
+            btn.setAttribute('aria-pressed', 'false');
         });
         thumbBtn.style.borderColor = 'var(--clr-accent)';
         thumbBtn.classList.add('active');
+        thumbBtn.setAttribute('aria-pressed', 'true');
     };
 
     // ── Size Guide Modal ──
+    let sizeGuideLastFocus = null;
+
     window.openSizeGuide = function () {
         const modal = document.getElementById('size-guide-modal');
         if (modal) {
+            sizeGuideLastFocus = document.activeElement;
             modal.style.display = 'flex';
             modal.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
+            const closeBtn = modal.querySelector('.modal__close');
+            if (closeBtn) setTimeout(() => closeBtn.focus(), 50);
         }
     };
     
@@ -40,13 +47,23 @@
             modal.style.display = 'none';
             modal.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = '';
+            if (sizeGuideLastFocus && typeof sizeGuideLastFocus.focus === 'function') {
+                sizeGuideLastFocus.focus();
+            }
         }
     };
 
-    // Close size guide on outside click
+    // Close size guide on outside click or Escape
     document.addEventListener('click', function(e) {
         const modal = document.getElementById('size-guide-modal');
         if (modal && e.target === modal) {
+            closeSizeGuide();
+        }
+    });
+
+    document.addEventListener('keydown', function(e) {
+        const modal = document.getElementById('size-guide-modal');
+        if (e.key === 'Escape' && modal && modal.style.display === 'flex') {
             closeSizeGuide();
         }
     });
@@ -57,10 +74,12 @@
             b.style.borderColor = 'var(--clr-border)';
             b.style.background = 'transparent';
             b.style.color = 'var(--clr-text)';
+            b.setAttribute('aria-pressed', 'false');
         });
         btn.style.borderColor = 'var(--clr-primary)';
         btn.style.background = 'var(--clr-primary)';
         btn.style.color = '#fff';
+        btn.setAttribute('aria-pressed', 'true');
         selectedSize = btn.dataset.size;
     };
 
@@ -70,10 +89,12 @@
             b.style.borderColor = 'var(--clr-border)';
             b.style.background = 'transparent';
             b.style.color = 'var(--clr-text)';
+            b.setAttribute('aria-pressed', 'false');
         });
         btn.style.borderColor = 'var(--clr-accent)';
         btn.style.background = 'var(--clr-accent)';
         btn.style.color = '#fff';
+        btn.setAttribute('aria-pressed', 'true');
         selectedColor = btn.dataset.color;
 
         const nameSpan = document.getElementById('selected-color-name');
@@ -112,6 +133,10 @@
     window.orderOnWhatsApp = function () {
         const data = window.productData;
         if (!data) return;
+        if (!data.inStock) {
+            showToast('This product is currently out of stock', 'error');
+            return;
+        }
 
         if (data.hasSizes && !selectedSize) {
             showToast('Please select a size first', 'error');
