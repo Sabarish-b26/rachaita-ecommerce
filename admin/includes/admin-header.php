@@ -32,7 +32,7 @@ $csrfToken = generateCsrfToken();
             </a>
         </div>
 
-        <nav class="admin-sidebar__nav">
+        <nav class="admin-sidebar__nav" aria-label="Admin navigation">
             <a href="<?= e(siteUrl('admin/dashboard.php')) ?>" class="admin-sidebar__link <?= $adminPage === 'dashboard' ? 'active' : '' ?>">
                 <?= icon('dashboard', 20) ?>
                 <span>Dashboard</span>
@@ -60,7 +60,7 @@ $csrfToken = generateCsrfToken();
         </nav>
 
         <div class="admin-sidebar__footer">
-            <a href="<?= e(siteUrl()) ?>" target="_blank" class="admin-sidebar__link">
+            <a href="<?= e(siteUrl()) ?>" target="_blank" rel="noopener noreferrer" class="admin-sidebar__link">
                 <?= icon('eye', 20) ?>
                 <span>View Site</span>
             </a>
@@ -74,7 +74,7 @@ $csrfToken = generateCsrfToken();
     <!-- Main Content -->
     <div class="admin-main">
         <header class="admin-topbar">
-            <button class="admin-topbar__toggle" id="sidebar-toggle" aria-label="Toggle sidebar">
+            <button type="button" class="admin-topbar__toggle" id="sidebar-toggle" aria-label="Toggle sidebar" aria-controls="admin-sidebar">
                 <?= icon('menu', 24) ?>
             </button>
             <h1 class="admin-topbar__title"><?= e($adminTitle ?? 'Dashboard') ?></h1>
