@@ -69,7 +69,7 @@ require_once __DIR__ . '/includes/admin-header.php';
                                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                 <input type="hidden" name="action" value="read">
                                 <input type="hidden" name="msg_id" value="<?= (int) $msg['id'] ?>">
-                                <button type="submit" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);">
+                                <button type="submit" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);" aria-label="Mark message from <?= e($msg['name']) ?> as read">
                                     <?= icon('check', 14) ?> Read
                                 </button>
                             </form>
@@ -78,7 +78,7 @@ require_once __DIR__ . '/includes/admin-header.php';
                                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="msg_id" value="<?= (int) $msg['id'] ?>">
-                                <button type="submit" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);color:var(--clr-error);">
+                                <button type="submit" class="btn btn--sm btn-ghost" style="border:1px solid var(--clr-border);color:var(--clr-error);" aria-label="Delete message from <?= e($msg['name']) ?>">
                                     <?= icon('trash', 14) ?>
                                 </button>
                             </form>
