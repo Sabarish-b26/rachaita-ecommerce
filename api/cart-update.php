@@ -16,11 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 requireCsrf();
 
 $input = json_decode(file_get_contents('php://input'), true);
-if (!$input) {
+if (!is_array($input)) {
     jsonResponse(['error' => 'Invalid request data', 'csrf_token' => generateCsrfToken()], 400);
 }
 
-$key = trim($input['key'] ?? '');
+$key = is_string($input['key'] ?? null) ? trim($input['key']) : '';
 $quantity = filter_var($input['quantity'] ?? 1, FILTER_VALIDATE_INT);
 
 if (empty($key) || $quantity === false) {
@@ -30,5 +30,9 @@ if (empty($key) || $quantity === false) {
 $result = updateCartItem($key, $quantity);
 $result['csrf_token'] = generateCsrfToken();
 $result['cart'] = getCartData();
+
+if (empty($result['success'])) {
+    jsonResponse($result, !empty($result['removed']) ? 400 : 404);
+}
 
 jsonResponse($result);
