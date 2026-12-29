@@ -98,7 +98,7 @@ require_once __DIR__ . '/includes/admin-header.php';
 ?>
 
 <?php if ($error): ?>
-<div style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
+<div role="alert" style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
 <?php endif; ?>
 
 <form method="POST" action="" enctype="multipart/form-data">
@@ -182,7 +182,9 @@ require_once __DIR__ . '/includes/admin-header.php';
                 <h3 class="admin-card__title mb-4">Images</h3>
                 <p class="body-sm text-muted mb-3">Upload up to 5 product images. First image will be the primary image. Accepts JPG, PNG, WebP (max 2MB each).</p>
 
-                <div class="image-upload-area" id="upload-area" onclick="document.getElementById('images').click()">
+                <div class="image-upload-area" id="upload-area" role="button" tabindex="0" aria-label="Upload product images"
+                     onclick="document.getElementById('images').click()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('images').click();}">
                     <div style="color:var(--clr-text-light);"><?= icon('image', 48) ?></div>
                     <p class="mt-2 body-sm text-muted">Click to upload or drag & drop</p>
                     <p class="caption mt-1">JPG, PNG, WebP — Max 2MB each</p>
@@ -236,15 +238,33 @@ require_once __DIR__ . '/includes/admin-header.php';
 <script>
 function previewImages(input) {
     const container = document.getElementById('image-previews');
-    container.innerHTML = '';
+    container.textContent = '';
     const files = Array.from(input.files).slice(0, 5);
     files.forEach((file, i) => {
         const reader = new FileReader();
         reader.onload = function(e) {
             const div = document.createElement('div');
             div.className = 'image-preview-item';
-            div.innerHTML = `<img src="${e.target.result}" alt="Preview"><button type="button" class="image-preview-item__remove" onclick="this.parentElement.remove()">×</button>`;
-            if (i === 0) div.innerHTML += '<span style="position:absolute;bottom:4px;left:4px;background:var(--clr-accent);color:#fff;font-size:9px;padding:1px 6px;border-radius:9px;">Primary</span>';
+
+            const img = document.createElement('img');
+            img.src = String(e.target.result);
+            img.alt = `Preview ${i + 1}`;
+            div.appendChild(img);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'image-preview-item__remove';
+            removeBtn.setAttribute('aria-label', `Remove preview ${i + 1}`);
+            removeBtn.textContent = '×';
+            removeBtn.addEventListener('click', () => div.remove());
+            div.appendChild(removeBtn);
+
+            if (i === 0) {
+                const badge = document.createElement('span');
+                badge.style.cssText = 'position:absolute;bottom:4px;left:4px;background:var(--clr-accent);color:#fff;font-size:9px;padding:1px 6px;border-radius:9px;';
+                badge.textContent = 'Primary';
+                div.appendChild(badge);
+            }
             container.appendChild(div);
         };
         reader.readAsDataURL(file);
