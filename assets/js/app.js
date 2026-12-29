@@ -392,9 +392,11 @@
 
         const toast = document.createElement('div');
         toast.className = `toast toast--${type}`;
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
         toast.innerHTML = `
             <span class="toast__message">${escapeHtml(message)}</span>
-            <button class="toast__close" aria-label="Close notification">&times;</button>
+            <button type="button" class="toast__close" aria-label="Close notification">&times;</button>
         `;
 
         container.appendChild(toast);
@@ -421,15 +423,17 @@
 
         if (!bar || !closeBtn) return;
 
-        // Check if dismissed
-        if (localStorage.getItem('announcement_dismissed') === 'true') {
-            bar.classList.add('hidden');
-            return;
-        }
+        // Check if dismissed (storage can throw in restricted contexts)
+        try {
+            if (localStorage.getItem('announcement_dismissed') === 'true') {
+                bar.classList.add('hidden');
+                return;
+            }
+        } catch (err) {}
 
         closeBtn.addEventListener('click', () => {
             bar.classList.add('hidden');
-            localStorage.setItem('announcement_dismissed', 'true');
+            try { localStorage.setItem('announcement_dismissed', 'true'); } catch (err) {}
         });
     }
 
@@ -444,18 +448,21 @@
         if (!popup) return;
 
         // Only show once per session and after 30 seconds
-        if (sessionStorage.getItem('exit_popup_shown') === 'true') return;
+        try {
+            if (sessionStorage.getItem('exit_popup_shown') === 'true') return;
+        } catch (err) {}
 
-        let popupTimer;
+        let lastFocused = null;
         let hasShown = false;
 
         function showPopup() {
             if (hasShown) return;
             hasShown = true;
+            lastFocused = document.activeElement;
             popup.classList.add('active');
             popup.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
-            sessionStorage.setItem('exit_popup_shown', 'true');
+            try { sessionStorage.setItem('exit_popup_shown', 'true'); } catch (err) {}
             if (closeBtn) setTimeout(() => closeBtn.focus(), 50);
         }
 
@@ -463,6 +470,7 @@
             popup.classList.remove('active');
             popup.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = '';
+            if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
         }
 
         document.addEventListener('keydown', (e) => {
@@ -495,6 +503,11 @@
     function initScrollReveal() {
         const reveals = $$('.reveal');
         if (reveals.length === 0) return;
+
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            reveals.forEach(el => el.classList.add('revealed'));
+            return;
+        }
 
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
