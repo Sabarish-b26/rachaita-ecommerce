@@ -29,7 +29,11 @@
 
             // Clear previous errors
             form.querySelectorAll('.form-group').forEach(g => g.classList.remove('has-error'));
-            form.querySelectorAll('.form-error').forEach(e => e.textContent = '');
+            form.querySelectorAll('.form-error').forEach(el => {
+                el.textContent = '';
+                el.style.display = 'none';
+            });
+            form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
 
             // Client-side validation
             const name = document.getElementById('contact-name')?.value.trim();
@@ -75,13 +79,15 @@
                     body: JSON.stringify({ name, email, phone, message }),
                 });
 
-                const data = await response.json();
+                let data = {};
+                try { data = await response.json(); } catch (err) { data = {}; }
 
-                if (data.csrf_token) {
-                    document.querySelector('meta[name="csrf-token"]').content = data.csrf_token;
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (data.csrf_token && csrfMeta) {
+                    csrfMeta.content = data.csrf_token;
                 }
 
-                if (data.success) {
+                if (response.ok && data.success) {
                     form.style.display = 'none';
                     if (successDiv) {
                         successDiv.style.display = 'block';
@@ -107,8 +113,10 @@
         });
 
         function showFieldError(field, message) {
-            const group = document.getElementById(`contact-${field}`)?.closest('.form-group');
+            const inputEl = document.getElementById(`contact-${field}`);
+            const group = inputEl?.closest('.form-group');
             const errorEl = document.getElementById(`error-${field}`);
+            if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
             if (group) group.classList.add('has-error');
             if (errorEl) {
                 errorEl.textContent = message;
