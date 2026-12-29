@@ -140,11 +140,11 @@ require_once __DIR__ . '/includes/admin-header.php';
 ?>
 
 <?php if (isset($_GET['success'])): ?>
-<div style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);">Product updated successfully!</div>
+<div role="status" style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);">Product updated successfully!</div>
 <?php endif; ?>
 
 <?php if ($error): ?>
-<div style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
+<div role="alert" style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
 <?php endif; ?>
 
 <form method="POST" action="" enctype="multipart/form-data">
@@ -214,11 +214,11 @@ require_once __DIR__ . '/includes/admin-header.php';
                 <?php if (!empty($existingImages)): ?>
                 <p class="body-sm text-muted mb-3">Current images (check to delete):</p>
                 <div class="image-preview-grid mb-4">
-                    <?php foreach ($existingImages as $img): ?>
+                    <?php foreach ($existingImages as $idx => $img): ?>
                     <div class="image-preview-item">
-                        <img src="<?= e(siteUrl('uploads/products/' . $img['image_path'])) ?>" alt="">
+                        <img src="<?= e(siteUrl('uploads/products/' . $img['image_path'])) ?>" alt="Product image <?= $idx + 1 ?>">
                         <label style="position:absolute;top:4px;right:4px;">
-                            <input type="checkbox" name="delete_images[]" value="<?= (int) $img['id'] ?>" style="accent-color:var(--clr-error);">
+                            <input type="checkbox" name="delete_images[]" value="<?= (int) $img['id'] ?>" aria-label="Delete product image <?= $idx + 1 ?>" style="accent-color:var(--clr-error);">
                         </label>
                         <?php if ($img['is_primary']): ?>
                         <span style="position:absolute;bottom:4px;left:4px;background:var(--clr-accent);color:#fff;font-size:9px;padding:1px 6px;border-radius:9px;">Primary</span>
