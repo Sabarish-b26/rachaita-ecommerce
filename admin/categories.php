@@ -132,10 +132,10 @@ require_once __DIR__ . '/includes/admin-header.php';
 ?>
 
 <?php if ($error): ?>
-<div style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
+<div role="alert" style="background:rgba(193,41,46,0.08);color:var(--clr-error);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($error) ?></div>
 <?php endif; ?>
 <?php if ($success): ?>
-<div style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($success) ?></div>
+<div role="status" style="background:rgba(45,106,79,0.08);color:var(--clr-success);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);margin-bottom:var(--sp-4);"><?= e($success) ?></div>
 <?php endif; ?>
 
 <div style="display:grid; grid-template-columns: 1fr 380px; gap: var(--sp-5);">
@@ -222,7 +222,11 @@ function editCategory(id, name, parentId, isActive) {
     document.getElementById('form-action').value = 'edit';
     document.getElementById('form-category-id').value = id;
     document.getElementById('cat-name').value = name;
-    document.getElementById('cat-parent').value = parentId || '';
+    const parentSelect = document.getElementById('cat-parent');
+    Array.from(parentSelect.options).forEach(opt => {
+        opt.disabled = opt.value !== '' && String(opt.value) === String(id);
+    });
+    parentSelect.value = parentId || '';
     document.querySelector('input[name="is_active"]').checked = isActive;
     document.getElementById('submit-btn').innerHTML = '<?= icon('save', 16) ?> Update Category';
     
@@ -239,7 +243,8 @@ function editCategory(id, name, parentId, isActive) {
             document.getElementById('form-action').value = 'add';
             document.getElementById('form-category-id').value = '';
             document.getElementById('cat-name').value = '';
-            document.getElementById('cat-parent').value = '';
+            Array.from(parentSelect.options).forEach(opt => { opt.disabled = false; });
+            parentSelect.value = '';
             document.querySelector('input[name="is_active"]').checked = true;
             document.getElementById('submit-btn').innerHTML = '<?= icon('plus', 16) ?> Add Category';
             this.remove();
