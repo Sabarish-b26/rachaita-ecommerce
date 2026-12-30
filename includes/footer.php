@@ -15,10 +15,10 @@
                         Handpicked styles delivered to your doorstep.
                     </p>
                     <div class="footer__social">
-                        <a href="<?= e(getSetting('instagram_url', '#')) ?>" target="_blank" rel="noopener" aria-label="Follow us on Instagram">
+                        <a href="<?= e(getSetting('instagram_url', '#')) ?>" target="_blank" rel="noopener noreferrer" aria-label="Follow us on Instagram">
                             <?= icon('instagram', 18) ?>
                         </a>
-                        <a href="<?= e(buildWhatsAppUrl('Hi! I found you on the website.')) ?>" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+                        <a href="<?= e(buildWhatsAppUrl('Hi! I found you on the website.')) ?>" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">
                             <?= icon('whatsapp', 18) ?>
                         </a>
                     </div>
@@ -50,7 +50,7 @@
                     <a href="tel:<?= e(str_replace(' ', '', getSetting('contact_phone', ''))) ?>" class="footer__link">
                         <?= icon('phone', 14) ?> <?= e(getSetting('contact_phone', '+91 XXXXX XXXXX')) ?>
                     </a>
-                    <a href="<?= e(buildWhatsAppUrl('Hi! I have a question.')) ?>" target="_blank" rel="noopener" class="footer__link">
+                    <a href="<?= e(buildWhatsAppUrl('Hi! I have a question.')) ?>" target="_blank" rel="noopener noreferrer" class="footer__link">
                         <?= icon('whatsapp', 14) ?> WhatsApp Us
                     </a>
                     <a href="mailto:<?= e(getSetting('contact_email', 'hello@rachaita.com')) ?>" class="footer__link">
@@ -74,7 +74,7 @@
          ═══════════════════════════════════════════════════════ -->
     <a href="<?= e(buildWhatsAppUrl('Hi! I am browsing your store. I have a question.')) ?>"
        target="_blank"
-       rel="noopener"
+       rel="noopener noreferrer"
        class="whatsapp-float pulse"
        id="whatsapp-float"
        aria-label="Chat on WhatsApp">
@@ -96,13 +96,13 @@
             <p class="popup__text">Chat with us on WhatsApp! We're happy to help you find the perfect outfit for any occasion.</p>
             <div class="popup__cta">
                 <a href="<?= e(buildWhatsAppUrl('Hi! I was browsing your store and need some help.')) ?>"
-                   target="_blank" rel="noopener"
+                   target="_blank" rel="noopener noreferrer"
                    class="btn btn-whatsapp btn--full btn--lg">
                     <?= icon('whatsapp', 22) ?>
                     Chat with Us
                 </a>
             </div>
-            <button class="popup__decline" id="popup-decline">No thanks, I'm just browsing</button>
+            <button type="button" class="popup__decline" id="popup-decline">No thanks, I'm just browsing</button>
         </div>
     </div>
 
